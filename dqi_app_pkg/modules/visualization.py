@@ -1,0 +1,206 @@
+"""
+Phase 1 - Visualization Module
+Dark-theme Plotly charts for all quality dimensions.
+"""
+
+import plotly.graph_objects as go
+import pandas as pd
+import numpy as np
+from typing import Dict
+
+BG = "#0d1117"; CARD = "#161b22"; CARD2 = "#1c2128"; BORDER = "#21262d"
+TXT = "#e6edf3"; TXT2 = "#8b949e"; BLUE = "#58a6ff"; GREEN = "#3fb950"
+YELLOW = "#d29922"; RED = "#f85149"; PURPLE = "#bc8cff"; ORANGE = "#ffa657"
+TEAL = "#39d353"
+
+PALETTE = [BLUE, GREEN, YELLOW, RED, PURPLE, ORANGE, TEAL, "#e3b341"]
+
+BASE_LAYOUT = dict(
+    paper_bgcolor=CARD, plot_bgcolor=CARD,
+    font=dict(color=TXT, family="Inter, Segoe UI, Arial, sans-serif", size=12),
+)
+DEFAULT_MARGIN = dict(l=50, r=30, t=60, b=50)
+
+AXIS = dict(gridcolor=BORDER, linecolor=BORDER, zerolinecolor=BORDER,
+            tickfont=dict(color=TXT2, size=11), title_font=dict(color=TXT2))
+
+
+def plot_radar_chart(dimension_scores: Dict[str, float]) -> go.Figure:
+    cats = list(dimension_scores.keys())
+    vals = [round(v, 1) for v in dimension_scores.values()]
+    cats_c = cats + [cats[0]]
+    vals_c = vals + [vals[0]]
+
+    fig = go.Figure()
+    for threshold, col, label in [
+        (60, "rgba(248,81,73,0.07)", "Poor / Good (60)"),
+        (80, "rgba(63,185,80,0.08)", "Good / Excellent (80)"),
+    ]:
+        fig.add_trace(go.Scatterpolar(
+            r=[threshold] * len(cats_c), theta=cats_c, fill="toself",
+            fillcolor=col,
+            line=dict(color=col.replace("0.07", "0.4").replace("0.08", "0.4"),
+                      width=1, dash="dot"),
+            name=label, showlegend=True, hoverinfo="skip"))
+
+    fig.add_trace(go.Scatterpolar(
+        r=vals_c, theta=cats_c, fill="toself",
+        fillcolor="rgba(88,166,255,0.22)",
+        line=dict(color=BLUE, width=2.5), marker=dict(size=7, color=BLUE),
+        name="Quality Score",
+        hovertemplate="<b>%{theta}</b><br>Score: <b>%{r:.1f}%</b><extra></extra>"))
+
+    fig.update_layout(
+        **BASE_LAYOUT,
+        polar=dict(
+            bgcolor=CARD2,
+            radialaxis=dict(range=[0, 100], visible=True, ticksuffix="%",
+                            tickvals=[20, 40, 60, 80, 100], gridcolor=BORDER,
+                            linecolor=BORDER, tickfont=dict(color=TXT2, size=9)),
+            angularaxis=dict(gridcolor=BORDER, linecolor=BORDER,
+                             tickfont=dict(color=TXT, size=12))),
+        legend=dict(font=dict(color=TXT2, size=10), bgcolor=CARD,
+                    bordercolor=BORDER, borderwidth=1, orientation="h",
+                    yanchor="bottom", y=-0.18, xanchor="center", x=0.5),
+        height=480, margin=DEFAULT_MARGIN,
+        title=dict(text="Quality Dimensions - Radar Overview",
+                   font=dict(color=TXT, size=15), x=0.5))
+    return fig
+
+
+def plot_missing_heatmap(df: pd.DataFrame, max_rows: int = 120) -> go.Figure:
+    sample = df.head(max_rows)
+    matrix = sample.isnull().astype(int)
+    colorscale = [[0.0, "#1e3a5f"], [1.0, "#f85149"]]
+
+    fig = go.Figure(go.Heatmap(
+        z=matrix.T.values, x=list(range(len(sample))),
+        y=matrix.columns.tolist(), colorscale=colorscale, showscale=True,
+        colorbar=dict(title=dict(text="Status", font=dict(color=TXT2)),
+                      tickvals=[0, 1], ticktext=["Present", "Missing"],
+                      tickfont=dict(color=TXT2), bgcolor=CARD, bordercolor=BORDER),
+        hovertemplate="<b>Row %{x}</b> | <b>%{y}</b><br>Status: <b>%{text}</b><extra></extra>",
+        text=[["Missing" if v else "Present" for v in row] for row in matrix.T.values]))
+
+    n_shown = len(sample)
+    fig.update_layout(
+        **BASE_LAYOUT,
+        title=dict(text=f"Missing Value Pattern  (first {n_shown} rows)",
+                   font=dict(color=TXT, size=15), x=0),
+        xaxis=dict(title="Row Index", **AXIS),
+        yaxis=dict(title="Column", autorange="reversed", **AXIS),
+        height=max(280, min(600, len(df.columns) * 28 + 100)),
+        margin=dict(l=140, r=40, t=60, b=50))
+    return fig
+
+
+def plot_class_distribution(class_counts: pd.Series, label_col: str) -> go.Figure:
+    if class_counts is None or len(class_counts) == 0:
+        fig = go.Figure()
+        fig.update_layout(**BASE_LAYOUT, height=300,
+                          title=dict(text="No class data available",
+                                     font=dict(color=TXT)))
+        return fig
+
+    classes = [str(c) for c in class_counts.index]
+    counts = class_counts.values
+    pcts = counts / counts.sum() * 100
+    cols = (PALETTE * (len(classes) // len(PALETTE) + 1))[:len(classes)]
+    ideal = counts.sum() / len(classes)
+
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        x=classes, y=counts,
+        marker=dict(color=cols, line=dict(color=BORDER, width=1)),
+        text=[f"{p:.1f}%" for p in pcts], textposition="outside",
+        textfont=dict(color=TXT2, size=11),
+        hovertemplate="<b>Class: %{x}</b><br>Count: %{y:,}<br>Share: %{text}<extra></extra>",
+        name="Count"))
+    fig.add_hline(y=ideal, line_dash="dash", line_color=GREEN, line_width=1.5,
+                  annotation_text=f"Ideal ({ideal:,.0f})",
+                  annotation_font_color=GREEN, annotation_font_size=11)
+    fig.update_layout(
+        **BASE_LAYOUT,
+        title=dict(text=f"Class Distribution - <i>{label_col}</i>",
+                   font=dict(color=TXT, size=15), x=0),
+        xaxis=dict(title="Class", **AXIS), yaxis=dict(title="Count", **AXIS),
+        height=400, bargap=0.35, showlegend=False, margin=DEFAULT_MARGIN)
+    return fig
+
+
+def plot_outliers(df: pd.DataFrame, outlier_data: Dict, max_cols: int = 8) -> go.Figure:
+    if not outlier_data:
+        fig = go.Figure()
+        fig.update_layout(**BASE_LAYOUT, height=300,
+                          title=dict(text="No numeric columns found",
+                                     font=dict(color=TXT)))
+        return fig
+
+    cols = list(outlier_data.keys())[:max_cols]
+    fig = go.Figure()
+    for i, col in enumerate(cols):
+        color = PALETTE[i % len(PALETTE)]
+        data = outlier_data[col]
+        fig.add_trace(go.Box(
+            y=data["values"], name=col,
+            marker=dict(color=color, outliercolor=RED, size=3,
+                        line=dict(color=RED, width=1)),
+            line=dict(color=color, width=1.5),
+            fillcolor=color.replace("ff", "33") if len(color) == 7 else color,
+            boxpoints="outliers",
+            hovertemplate=f"<b>{col}</b><br>%{{y:.4f}}<extra></extra>"))
+    fig.update_layout(
+        **BASE_LAYOUT,
+        title=dict(text="Outlier Detection - Box Plots (IQR method)",
+                   font=dict(color=TXT, size=15), x=0),
+        yaxis=dict(title="Value", **AXIS), xaxis=dict(**AXIS),
+        height=450, showlegend=False, margin=DEFAULT_MARGIN)
+    return fig
+
+
+def plot_dimension_bars(dimension_scores: Dict[str, float]) -> go.Figure:
+    dims = list(dimension_scores.keys())
+    vals = [round(v, 1) for v in dimension_scores.values()]
+    cols = [GREEN if v >= 80 else (YELLOW if v >= 60 else RED) for v in vals]
+
+    fig = go.Figure(go.Bar(
+        x=vals, y=dims, orientation="h",
+        marker=dict(color=cols),
+        text=[f"{v:.1f}%" for v in vals], textposition="outside",
+        textfont=dict(color=TXT2, size=11),
+        hovertemplate="<b>%{y}</b><br>Score: <b>%{x:.1f}%</b><extra></extra>"))
+    fig.add_vline(x=60, line_dash="dot", line_color=YELLOW, line_width=1.2,
+                  annotation_text="Good (60%)", annotation_font_color=YELLOW,
+                  annotation_font_size=10)
+    fig.add_vline(x=80, line_dash="dot", line_color=GREEN, line_width=1.2,
+                  annotation_text="Excellent (80%)", annotation_font_color=GREEN,
+                  annotation_font_size=10)
+    fig.update_layout(
+        **BASE_LAYOUT,
+        title=dict(text="Dimension Score Summary",
+                   font=dict(color=TXT, size=15), x=0),
+        xaxis=dict(range=[0, 115], title="Score (%)", **AXIS),
+        yaxis=dict(**AXIS), height=360, showlegend=False, margin=DEFAULT_MARGIN)
+    return fig
+
+
+def plot_gauge(score: float, status: str, color: str) -> go.Figure:
+    fig = go.Figure(go.Indicator(
+        mode="gauge+number", value=score, domain={"x": [0, 1], "y": [0, 1]},
+        number={"suffix": "%",
+                "font": {"color": color, "size": 50, "family": "Inter, Arial"}},
+        gauge={
+            "axis": {"range": [0, 100], "tickfont": {"color": TXT2, "size": 10},
+                     "tickcolor": BORDER, "tickwidth": 1},
+            "bar": {"color": color, "thickness": 0.22}, "bgcolor": CARD2,
+            "bordercolor": BORDER, "borderwidth": 1,
+            "steps": [
+                {"range": [0, 60], "color": "rgba(248,81,73,0.12)"},
+                {"range": [60, 80], "color": "rgba(210,153,34,0.12)"},
+                {"range": [80, 100], "color": "rgba(63,185,80,0.12)"}],
+            "threshold": {"line": {"color": color, "width": 3},
+                          "thickness": 0.82, "value": score}},
+        title={"text": f"<b>{status}</b>", "font": {"color": color, "size": 20}}))
+    fig.update_layout(**BASE_LAYOUT, height=290,
+                      margin=dict(l=20, r=20, t=50, b=10))
+    return fig

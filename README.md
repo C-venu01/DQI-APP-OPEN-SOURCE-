@@ -4,22 +4,23 @@ Multi-Dimensional Data Quality Evaluation dashboard (Streamlit).
 
 ## Project structure
 ```
-dqi_app/
+DQI_APP/
 ├── app.py                  # Main Streamlit application
 ├── requirements.txt        # Dependencies
 ├── README.md
 ├── .streamlit/
-│   └── config.toml         # Dark theme config
-└── modules/
-    ├── __init__.py
-    ├── analysis.py         # 6 quality dimensions + health score
-    ├── visualization.py    # Plotly dark-theme charts
-    └── export.py           # PDF + CSV report generation
+│   └── config.toml         # Streamlit theme config
+├── modules/
+│   ├── __init__.py
+│   ├── analysis.py         # 6 quality dimensions + health score
+│   ├── visualization.py    # Plotly chart styling
+│   └── export.py           # PDF + CSV report generation
+└── docs/                   # Design system documentation
 ```
 
 ## Setup & run
 ```bash
-cd dqi_app
+cd DQI_APP
 python -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt

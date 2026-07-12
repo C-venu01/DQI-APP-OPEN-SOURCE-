@@ -1,0 +1,100 @@
+{
+  "color": {
+    "brand": {
+      "primary": "#5B8CFF",
+      "secondary": "#14B8A6",
+      "accent": "#8B5CF6"
+    },
+    "semantic": {
+      "success": "#22C55E",
+      "warning": "#F59E0B",
+      "danger": "#EF4444",
+      "info": "#38BDF8"
+    },
+    "dark": {
+      "background": "#0F172A",
+      "surface": "#111827",
+      "card": "#1E293B",
+      "sidebar": "#0B1220",
+      "navbar": "#111827",
+      "textPrimary": "#E5E7EB",
+      "textSecondary": "#CBD5E1",
+      "textMuted": "#94A3B8",
+      "border": "rgba(51,65,85,0.16)",
+      "divider": "rgba(148,163,184,0.10)"
+    },
+    "light": {
+      "background": "#F8FAFC",
+      "surface": "#FFFFFF",
+      "card": "#FFFFFF",
+      "sidebar": "#F1F5F9",
+      "navbar": "#FFFFFF",
+      "textPrimary": "#0F172A",
+      "textSecondary": "#334155",
+      "textMuted": "#64748B",
+      "border": "rgba(148,163,184,0.22)",
+      "divider": "rgba(148,163,184,0.14)"
+    },
+    "state": {
+      "hoverPrimary": "#4C7EF7",
+      "activePrimary": "#3868D9",
+      "disabledFill": "#475569",
+      "disabledText": "#94A3B8",
+      "focusRing": "rgba(91,140,255,0.42)"
+    }
+  },
+  "typography": {
+    "fontFamily": {
+      "primary": "Inter",
+      "heading": "Inter Tight",
+      "code": "JetBrains Mono"
+    },
+    "scale": {
+      "display": { "size": 48, "lineHeight": 56, "weight": 700, "letterSpacing": -0.04 },
+      "h1": { "size": 36, "lineHeight": 44, "weight": 700, "letterSpacing": -0.03 },
+      "h2": { "size": 30, "lineHeight": 38, "weight": 700, "letterSpacing": -0.03 },
+      "h3": { "size": 24, "lineHeight": 32, "weight": 650, "letterSpacing": -0.02 },
+      "h4": { "size": 20, "lineHeight": 28, "weight": 650, "letterSpacing": -0.01 },
+      "bodyLg": { "size": 18, "lineHeight": 30, "weight": 400, "letterSpacing": 0 },
+      "body": { "size": 16, "lineHeight": 26, "weight": 400, "letterSpacing": 0 },
+      "small": { "size": 14, "lineHeight": 22, "weight": 500, "letterSpacing": 0 },
+      "caption": { "size": 12, "lineHeight": 18, "weight": 500, "letterSpacing": 0.02 },
+      "button": { "size": 14, "lineHeight": 20, "weight": 650, "letterSpacing": 0 }
+    }
+  },
+  "spacing": {
+    "1": 4,
+    "2": 8,
+    "3": 12,
+    "4": 16,
+    "5": 20,
+    "6": 24,
+    "8": 32,
+    "10": 40,
+    "12": 48,
+    "16": 64,
+    "20": 80,
+    "24": 96
+  },
+  "radius": {
+    "input": 14,
+    "card": 16,
+    "button": 14,
+    "dialog": 20,
+    "badge": 999,
+    "image": 18,
+    "table": 16
+  },
+  "shadow": {
+    "sm": "0 8px 24px rgba(2,6,23,0.16)",
+    "md": "0 18px 48px rgba(2,6,23,0.24)",
+    "lg": "0 28px 80px rgba(2,6,23,0.28)",
+    "xl": "0 40px 120px rgba(2,6,23,0.34)",
+    "glass": "0 20px 50px rgba(15,23,42,0.18)"
+  },
+  "motion": {
+    "fast": "160ms ease-out",
+    "standard": "180ms ease",
+    "emphasized": "220ms cubic-bezier(0.2,0.8,0.2,1)"
+  }
+}

@@ -16,44 +16,326 @@ from modules import export as E
 # ─────────────────────────────────────────────────────────────────────────────
 st.set_page_config(
     page_title="Data Quality Intelligence - Phase 1",
-    page_icon="📊",
+    page_icon="📈",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-# ── Custom dark theme CSS ───────────────────────────────────────────────────
+# ── Premium design system CSS ───────────────────────────────────────────────
 st.markdown("""
 <style>
-.stApp { background-color: #0d1117; }
-section[data-testid="stSidebar"] { background-color: #161b22;
-    border-right: 1px solid #21262d; }
-h1, h2, h3, h4, h5, h6 { color: #e6edf3 !important; }
-p, span, label, div { color: #e6edf3; }
+:root {
+    --bg: #f8fafc;
+    --bg-elevated: #ffffff;
+    --surface: rgba(255, 255, 255, 0.88);
+    --surface-strong: rgba(255, 255, 255, 0.98);
+    --card: rgba(255, 255, 255, 0.96);
+    --card-hover: rgba(248, 250, 252, 1);
+    --primary: #5b8cff;
+    --primary-strong: #3b82f6;
+    --secondary: #14b8a6;
+    --accent: #8b5cf6;
+    --success: #22c55e;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --info: #38bdf8;
+    --text: #0f172a;
+    --text-secondary: #334155;
+    --text-muted: #64748b;
+    --border: rgba(148, 163, 184, 0.24);
+    --divider: rgba(148, 163, 184, 0.18);
+    --ring: rgba(91, 140, 255, 0.42);
+    --radius-sm: 10px;
+    --radius-md: 16px;
+    --radius-lg: 20px;
+    --shadow-sm: 0 10px 30px rgba(15, 23, 42, 0.08);
+    --shadow-md: 0 20px 50px rgba(15, 23, 42, 0.12);
+}
+.stApp {
+    background:
+        radial-gradient(circle at top left, rgba(91, 140, 255, 0.08), transparent 26%),
+        radial-gradient(circle at top right, rgba(20, 184, 166, 0.07), transparent 24%),
+        linear-gradient(180deg, #f8fbff 0%, #f8fafc 48%, #eef4fb 100%);
+    color: var(--text);
+}
+[data-testid="stHeader"] {
+    background: rgba(255, 255, 255, 0.84);
+    border-bottom: 1px solid var(--divider);
+    backdrop-filter: blur(14px);
+}
+section[data-testid="stSidebar"] {
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.98));
+    border-right: 1px solid var(--divider);
+}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
+[data-testid="stSidebar"] label,
+h1, h2, h3, h4, h5, h6, p, span, label, div {
+    color: var(--text);
+}
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 2.5rem;
+    max-width: 1440px;
+}
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    align-items: center;
+    padding: 18px 22px;
+    margin-bottom: 18px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.88));
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    backdrop-filter: blur(12px);
+}
+.topbar-title {
+    font-size: 26px;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+}
+.topbar-subtitle {
+    color: var(--text-muted);
+    font-size: 14px;
+    margin-top: 4px;
+}
+.topbar-meta {
+    text-align: right;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+}
+.brand-shell {
+    padding: 18px;
+    margin-bottom: 18px;
+    border-radius: var(--radius-md);
+    background: linear-gradient(180deg, rgba(91, 140, 255, 0.10), rgba(255, 255, 255, 0.96));
+    border: 1px solid rgba(91, 140, 255, 0.16);
+    box-shadow: var(--shadow-sm);
+}
+.brand-kicker {
+    color: #1d4ed8;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 11px;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+.brand-title {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    margin-bottom: 8px;
+}
+.brand-copy {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.55;
+}
+.glass-card, .kpi-card, .dim-card, .hero {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(248, 250, 252, 0.98));
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    backdrop-filter: blur(10px);
+}
 .kpi-card {
-    background: #161b22; border: 1px solid #21262d; border-radius: 12px;
-    padding: 18px 20px; text-align: left; height: 100%;
+    padding: 20px 22px;
+    text-align: left;
+    min-height: 132px;
 }
-.kpi-label { color: #8b949e; font-size: 13px; font-weight: 500;
-    text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
-.kpi-value { color: #e6edf3; font-size: 30px; font-weight: 700; line-height: 1.1; }
-.kpi-sub { color: #8b949e; font-size: 12px; margin-top: 4px; }
+.kpi-label {
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.10em;
+    margin-bottom: 10px;
+}
+.kpi-value {
+    color: var(--text);
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -0.04em;
+}
+.kpi-sub {
+    color: var(--text-secondary);
+    font-size: 13px;
+    margin-top: 8px;
+    line-height: 1.45;
+}
 .dim-card {
-    background: #161b22; border: 1px solid #21262d; border-radius: 12px;
-    padding: 16px 18px; margin-bottom: 8px;
+    padding: 18px 20px;
+    margin-bottom: 12px;
 }
-.badge { padding: 3px 12px; border-radius: 20px; font-size: 12px;
-    font-weight: 600; display: inline-block; }
+.badge {
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    display: inline-block;
+    margin-top: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+}
 .hero {
-    background: #161b22; border: 1px solid #21262d; border-radius: 16px;
-    padding: 28px; text-align: center;
+    padding: 30px;
+    text-align: left;
 }
-.stDataFrame { border: 1px solid #21262d; border-radius: 8px; }
+.hero-title {
+    font-size: 34px;
+    line-height: 1.05;
+    font-weight: 750;
+    letter-spacing: -0.05em;
+    margin-bottom: 10px;
+}
+.hero-copy {
+    color: var(--text-secondary);
+    font-size: 15px;
+    line-height: 1.65;
+    max-width: 72ch;
+}
+.hero-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-top: 18px;
+}
+.hero-chip {
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: rgba(248, 250, 252, 0.96);
+    border: 1px solid var(--divider);
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+.section-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--text) !important;
+    font-size: 24px;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    margin: 6px 0 18px 0;
+}
+.section-title::after {
+    content: "";
+    height: 1px;
+    flex: 1;
+    background: linear-gradient(90deg, rgba(91, 140, 255, 0.28), rgba(148, 163, 184, 0.18));
+}
+.section-subtitle {
+    color: var(--text-muted);
+    font-size: 14px;
+    margin-top: -8px;
+    margin-bottom: 18px;
+}
+.stDataFrame, div[data-testid="stMetric"] {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.94);
+}
 div[data-testid="stMetric"] {
-    background: #161b22; border: 1px solid #21262d; border-radius: 12px;
-    padding: 14px 18px;
+    padding: 16px 18px;
+    box-shadow: var(--shadow-sm);
 }
-.section-title { color:#58a6ff !important; font-size:22px; font-weight:700;
-    margin: 4px 0 14px 0; border-bottom:1px solid #21262d; padding-bottom:8px; }
+div[data-testid="stMetricLabel"] {
+    color: var(--text-muted);
+}
+div[data-testid="stMetricValue"] {
+    color: var(--text);
+    letter-spacing: -0.03em;
+}
+div[data-baseweb="tab-list"] {
+    gap: 8px;
+    background: transparent;
+}
+button[data-baseweb="tab"] {
+    background: rgba(248, 250, 252, 0.95);
+    border: 1px solid var(--divider);
+    border-radius: 999px;
+    color: var(--text-secondary);
+    padding: 10px 14px;
+}
+button[data-baseweb="tab"][aria-selected="true"] {
+    background: rgba(91, 140, 255, 0.12);
+    border-color: rgba(91, 140, 255, 0.30);
+    color: #1d4ed8;
+}
+.stButton > button,
+.stDownloadButton > button {
+    width: 100%;
+    height: 44px;
+    border-radius: 14px;
+    border: 1px solid rgba(91, 140, 255, 0.28);
+    background: linear-gradient(180deg, rgba(91, 140, 255, 0.12), rgba(59, 130, 246, 0.08));
+    color: #1e3a8a;
+    font-weight: 650;
+    transition: all 180ms ease;
+    box-shadow: 0 10px 20px rgba(30, 64, 175, 0.08);
+}
+.stButton > button:hover,
+.stDownloadButton > button:hover {
+    transform: translateY(-1px);
+    border-color: rgba(91, 140, 255, 0.42);
+    background: linear-gradient(180deg, rgba(91, 140, 255, 0.18), rgba(59, 130, 246, 0.12));
+}
+.stButton > button:focus,
+.stDownloadButton > button:focus,
+div[data-baseweb="select"] *:focus,
+input:focus, textarea:focus {
+    box-shadow: 0 0 0 4px var(--ring) !important;
+}
+div[data-baseweb="select"] > div,
+.stTextInput input,
+.stNumberInput input,
+.stTextArea textarea {
+    border-radius: 14px !important;
+    border: 1px solid var(--border) !important;
+    background: rgba(255, 255, 255, 0.96) !important;
+    color: var(--text) !important;
+}
+.stRadio > div {
+    gap: 10px;
+}
+[data-testid="stSidebar"] .stRadio label {
+    background: rgba(248, 250, 252, 0.95);
+    border: 1px solid transparent;
+    border-radius: 14px;
+    padding: 10px 12px;
+}
+[data-testid="stSidebar"] .stRadio label:has(input:checked) {
+    background: rgba(91, 140, 255, 0.10);
+    border-color: rgba(91, 140, 255, 0.28);
+}
+.stAlert {
+    border-radius: 16px;
+    border: 1px solid var(--border);
+}
+.stCaption, .stMarkdown small {
+    color: var(--text-muted) !important;
+}
+@media (max-width: 900px) {
+    .block-container {
+        padding-top: 1.25rem;
+    }
+    .topbar {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    .topbar-meta {
+        text-align: left;
+    }
+    .hero-title {
+        font-size: 28px;
+    }
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -72,6 +354,37 @@ def kpi(label, value, sub=""):
             f'<div class="kpi-sub">{sub}</div></div>')
 
 
+def section_header(title: str, subtitle: str = ""):
+    st.markdown(f'<div class="section-title">{title}</div>', unsafe_allow_html=True)
+    if subtitle:
+        st.markdown(f'<div class="section-subtitle">{subtitle}</div>',
+                    unsafe_allow_html=True)
+
+
+def topbar(df, health):
+    if df is None or health is None:
+        meta = "Awaiting dataset"
+    else:
+        meta = (f"{len(df):,} rows · {len(df.columns):,} columns · "
+                f"{health['overall_score']:.1f}% health")
+    st.markdown(
+        f"""
+        <div class="topbar">
+            <div>
+                <div class="topbar-title">Data Quality Intelligence</div>
+                <div class="topbar-subtitle">
+                    Enterprise-grade multi-dimensional data quality evaluation
+                </div>
+            </div>
+            <div class="topbar-meta">
+                Phase 1 Assessment Engine<br>{meta}
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 # ── Session state ───────────────────────────────────────────────────────────
 if "df" not in st.session_state:
     st.session_state.df = None
@@ -80,8 +393,16 @@ if "results" not in st.session_state:
 
 # ── Sidebar ─────────────────────────────────────────────────────────────────
 with st.sidebar:
-    st.markdown("## 📊 Data Quality Intelligence")
-    st.caption("Phase 1 · Multi-Dimensional Evaluation")
+    st.markdown("""
+    <div class="brand-shell">
+        <div class="brand-kicker">Major Project</div>
+        <div class="brand-title">DQI Control Center</div>
+        <div class="brand-copy">
+            Premium decision workspace for evaluating completeness, accuracy,
+            consistency, uniqueness, class balance, and label quality.
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
     st.markdown("---")
 
     uploaded = st.file_uploader("Upload CSV dataset", type=["csv"])
@@ -89,15 +410,15 @@ with st.sidebar:
 
     st.markdown("---")
     page = st.radio("Navigation", [
-        "🏠 Overview",
-        "🔍 Quality Analysis",
-        "❤️ Health Score",
-        "📈 Visualizations",
-        "📋 Detailed Metrics",
-        "📤 Export Report",
+        "Overview",
+        "Quality Analysis",
+        "Health Score",
+        "Visualizations",
+        "Detailed Metrics",
+        "Export Report",
     ])
     st.markdown("---")
-    st.caption("Six dimensions: Completeness · Accuracy · Consistency · "
+    st.caption("Dimensions: Completeness · Accuracy · Consistency · "
                "Uniqueness · Class Balance · Label Quality")
 
 # ── Load data ───────────────────────────────────────────────────────────────
@@ -134,31 +455,35 @@ results = st.session_state.results
 
 # ── Empty state ─────────────────────────────────────────────────────────────
 if df is None:
-    st.markdown("# Data Quality Intelligence")
-    st.markdown("### Phase 1 — Multi-Dimensional Data Quality Evaluation")
-    st.info("👈 Upload a CSV dataset or load the sample dataset from the sidebar "
-            "to begin the analysis.")
+    topbar(df, None)
     st.markdown("""
-This dashboard evaluates a dataset across **six quality dimensions** and produces
-a unified **Dataset Health Score**:
-
-- **Completeness** — missing value analysis
-- **Accuracy** — Z-Score & IQR outlier detection
-- **Consistency** — type / format checks
-- **Uniqueness** — duplicate detection
-- **Class Balance** — entropy-based balance of the target column
-- **Label Quality** — label noise estimation
-""")
+    <div class="hero">
+        <div class="hero-title">Premium data quality review for operational datasets</div>
+        <div class="hero-copy">
+            Upload a CSV or launch the built-in sample to evaluate a dataset across six
+            enterprise quality dimensions and generate a unified health score designed
+            for analysis, stakeholder reporting, and export.
+        </div>
+        <div class="hero-grid">
+            <div class="hero-chip"><strong>Completeness</strong><br>Missing-value coverage and field-level visibility.</div>
+            <div class="hero-chip"><strong>Accuracy</strong><br>Z-Score and IQR-based outlier detection.</div>
+            <div class="hero-chip"><strong>Consistency</strong><br>Type, whitespace, and infinite-value checks.</div>
+            <div class="hero-chip"><strong>Health Score</strong><br>Weighted summary for executive-ready reporting.</div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+    st.info("Use the left workspace panel to upload a CSV dataset or load the sample dataset to begin.")
     st.stop()
 
 health = results["health"]
+topbar(df, health)
 
 # ════════════════════════════════════════════════════════════════════════════
 # PAGE: OVERVIEW
 # ════════════════════════════════════════════════════════════════════════════
-if page.startswith("🏠"):
-    st.markdown('<div class="section-title">Dataset Overview</div>',
-                unsafe_allow_html=True)
+if page == "Overview":
+    section_header("Dataset Overview",
+                   "High-level structure, data profile, and preview of the active dataset.")
 
     c1, c2, c3, c4 = st.columns(4)
     c1.markdown(kpi("Rows", f"{len(df):,}"), unsafe_allow_html=True)
@@ -168,7 +493,6 @@ if page.startswith("🏠"):
     c4.markdown(kpi("Health Score", f"{health['overall_score']:.1f}%",
                     health["status"]), unsafe_allow_html=True)
 
-    st.markdown("####  ")
     left, right = st.columns([1, 1])
 
     with left:
@@ -200,9 +524,9 @@ if page.startswith("🏠"):
 # ════════════════════════════════════════════════════════════════════════════
 # PAGE: QUALITY ANALYSIS
 # ════════════════════════════════════════════════════════════════════════════
-elif page.startswith("🔍"):
-    st.markdown('<div class="section-title">Quality Analysis</div>',
-                unsafe_allow_html=True)
+elif page == "Quality Analysis":
+    section_header("Quality Analysis",
+                   "Dimension-by-dimension review of integrity, balance, and reliability.")
 
     comp = results["completeness"]; acc = results["accuracy"]
     cons = results["consistency"]; uniq = results["uniqueness"]
@@ -299,9 +623,9 @@ elif page.startswith("🔍"):
 # ════════════════════════════════════════════════════════════════════════════
 # PAGE: HEALTH SCORE
 # ════════════════════════════════════════════════════════════════════════════
-elif page.startswith("❤️"):
-    st.markdown('<div class="section-title">Overall Dataset Health Score</div>',
-                unsafe_allow_html=True)
+elif page == "Health Score":
+    section_header("Overall Dataset Health Score",
+                   "Weighted quality benchmark summarizing the current dataset state.")
 
     left, right = st.columns([1, 1.2])
     with left:
@@ -337,9 +661,9 @@ elif page.startswith("❤️"):
 # ════════════════════════════════════════════════════════════════════════════
 # PAGE: VISUALIZATIONS
 # ════════════════════════════════════════════════════════════════════════════
-elif page.startswith("📈"):
-    st.markdown('<div class="section-title">Visualizations</div>',
-                unsafe_allow_html=True)
+elif page == "Visualizations":
+    section_header("Visualizations",
+                   "Visual evidence for missingness, outliers, class balance, and score distribution.")
 
     c1, c2 = st.columns(2)
     with c1:
@@ -359,9 +683,9 @@ elif page.startswith("📈"):
 # ════════════════════════════════════════════════════════════════════════════
 # PAGE: DETAILED METRICS
 # ════════════════════════════════════════════════════════════════════════════
-elif page.startswith("📋"):
-    st.markdown('<div class="section-title">Detailed Metrics Panel</div>',
-                unsafe_allow_html=True)
+elif page == "Detailed Metrics":
+    section_header("Detailed Metrics Panel",
+                   "Granular tables and KPI summaries for operational review and audit readiness.")
 
     comp = results["completeness"]; acc = results["accuracy"]
     uniq = results["uniqueness"]; bal = results["class_balance"]
@@ -410,9 +734,9 @@ elif page.startswith("📋"):
 # ════════════════════════════════════════════════════════════════════════════
 # PAGE: EXPORT
 # ════════════════════════════════════════════════════════════════════════════
-elif page.startswith("📤"):
-    st.markdown('<div class="section-title">Export Report</div>',
-                unsafe_allow_html=True)
+elif page == "Export Report":
+    section_header("Export Report",
+                   "Generate stakeholder-ready exports without changing the current analysis workflow.")
     st.write("Download the complete Phase 1 quality assessment report.")
 
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")

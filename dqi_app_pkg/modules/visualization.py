@@ -1,6 +1,6 @@
 """
 Phase 1 - Visualization Module
-Dark-theme Plotly charts for all quality dimensions.
+Light-theme Plotly charts for all quality dimensions.
 """
 
 import plotly.graph_objects as go
@@ -8,10 +8,10 @@ import pandas as pd
 import numpy as np
 from typing import Dict
 
-BG = "#0d1117"; CARD = "#161b22"; CARD2 = "#1c2128"; BORDER = "#21262d"
-TXT = "#e6edf3"; TXT2 = "#8b949e"; BLUE = "#58a6ff"; GREEN = "#3fb950"
-YELLOW = "#d29922"; RED = "#f85149"; PURPLE = "#bc8cff"; ORANGE = "#ffa657"
-TEAL = "#39d353"
+BG = "#f8fafc"; CARD = "#ffffff"; CARD2 = "#f1f5f9"; BORDER = "#dbe4f0"
+TXT = "#0f172a"; TXT2 = "#64748b"; BLUE = "#5b8cff"; GREEN = "#22c55e"
+YELLOW = "#f59e0b"; RED = "#ef4444"; PURPLE = "#8b5cf6"; ORANGE = "#f97316"
+TEAL = "#14b8a6"
 
 PALETTE = [BLUE, GREEN, YELLOW, RED, PURPLE, ORANGE, TEAL, "#e3b341"]
 
@@ -33,8 +33,8 @@ def plot_radar_chart(dimension_scores: Dict[str, float]) -> go.Figure:
 
     fig = go.Figure()
     for threshold, col, label in [
-        (60, "rgba(248,81,73,0.07)", "Poor / Good (60)"),
-        (80, "rgba(63,185,80,0.08)", "Good / Excellent (80)"),
+        (60, "rgba(239,68,68,0.06)", "Poor / Good (60)"),
+        (80, "rgba(34,197,94,0.06)", "Good / Excellent (80)"),
     ]:
         fig.add_trace(go.Scatterpolar(
             r=[threshold] * len(cats_c), theta=cats_c, fill="toself",
@@ -45,7 +45,7 @@ def plot_radar_chart(dimension_scores: Dict[str, float]) -> go.Figure:
 
     fig.add_trace(go.Scatterpolar(
         r=vals_c, theta=cats_c, fill="toself",
-        fillcolor="rgba(88,166,255,0.22)",
+        fillcolor="rgba(91,140,255,0.18)",
         line=dict(color=BLUE, width=2.5), marker=dict(size=7, color=BLUE),
         name="Quality Score",
         hovertemplate="<b>%{theta}</b><br>Score: <b>%{r:.1f}%</b><extra></extra>"))
@@ -71,7 +71,7 @@ def plot_radar_chart(dimension_scores: Dict[str, float]) -> go.Figure:
 def plot_missing_heatmap(df: pd.DataFrame, max_rows: int = 120) -> go.Figure:
     sample = df.head(max_rows)
     matrix = sample.isnull().astype(int)
-    colorscale = [[0.0, "#1e3a5f"], [1.0, "#f85149"]]
+    colorscale = [[0.0, "#dbeafe"], [1.0, "#ef4444"]]
 
     fig = go.Figure(go.Heatmap(
         z=matrix.T.values, x=list(range(len(sample))),
@@ -195,9 +195,9 @@ def plot_gauge(score: float, status: str, color: str) -> go.Figure:
             "bar": {"color": color, "thickness": 0.22}, "bgcolor": CARD2,
             "bordercolor": BORDER, "borderwidth": 1,
             "steps": [
-                {"range": [0, 60], "color": "rgba(248,81,73,0.12)"},
-                {"range": [60, 80], "color": "rgba(210,153,34,0.12)"},
-                {"range": [80, 100], "color": "rgba(63,185,80,0.12)"}],
+                {"range": [0, 60], "color": "rgba(239,68,68,0.10)"},
+                {"range": [60, 80], "color": "rgba(245,158,11,0.10)"},
+                {"range": [80, 100], "color": "rgba(34,197,94,0.10)"}],
             "threshold": {"line": {"color": color, "width": 3},
                           "thickness": 0.82, "value": score}},
         title={"text": f"<b>{status}</b>", "font": {"color": color, "size": 20}}))

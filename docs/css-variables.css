@@ -1,0 +1,73 @@
+:root {
+  --color-primary: #5b8cff;
+  --color-secondary: #14b8a6;
+  --color-accent: #8b5cf6;
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+  --color-info: #38bdf8;
+
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-card: #ffffff;
+  --color-sidebar: #f1f5f9;
+  --color-navbar: #ffffff;
+
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #334155;
+  --color-text-muted: #64748b;
+
+  --color-border: rgba(148, 163, 184, 0.22);
+  --color-divider: rgba(148, 163, 184, 0.14);
+  --color-hover-primary: #4c7ef7;
+  --color-active-primary: #3868d9;
+  --color-disabled-fill: #cbd5e1;
+  --color-disabled-text: #94a3b8;
+  --color-focus-ring: rgba(91, 140, 255, 0.32);
+
+  --font-primary: "Inter", sans-serif;
+  --font-heading: "Inter Tight", sans-serif;
+  --font-code: "JetBrains Mono", monospace;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+
+  --radius-input: 14px;
+  --radius-card: 16px;
+  --radius-button: 14px;
+  --radius-dialog: 20px;
+  --radius-badge: 999px;
+  --radius-image: 18px;
+  --radius-table: 16px;
+
+  --shadow-sm: 0 8px 24px rgba(2, 6, 23, 0.12);
+  --shadow-md: 0 18px 48px rgba(2, 6, 23, 0.18);
+  --shadow-lg: 0 28px 80px rgba(2, 6, 23, 0.24);
+  --shadow-xl: 0 40px 120px rgba(2, 6, 23, 0.28);
+}
+
+[data-theme="dark"] {
+  --color-bg: #0f172a;
+  --color-surface: #111827;
+  --color-card: #1e293b;
+  --color-sidebar: #0b1220;
+  --color-navbar: #111827;
+  --color-text-primary: #e5e7eb;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #94a3b8;
+  --color-border: rgba(51, 65, 85, 0.16);
+  --color-divider: rgba(148, 163, 184, 0.10);
+  --color-disabled-fill: #475569;
+  --color-disabled-text: #94a3b8;
+  --color-focus-ring: rgba(91, 140, 255, 0.42);
+}

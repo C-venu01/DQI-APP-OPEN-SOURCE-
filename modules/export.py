@@ -11,6 +11,7 @@ from typing import Dict, Any
 
 def export_to_csv(df: pd.DataFrame, results: Dict[str, Any]) -> bytes:
     health = results["health"]
+    context = results.get("context", {})
     buf = io.StringIO()
 
     def sep(title: str):
@@ -19,9 +20,12 @@ def export_to_csv(df: pd.DataFrame, results: Dict[str, Any]) -> bytes:
     sep("REPORT SUMMARY")
     pd.DataFrame({
         "Metric": ["Analysis Date", "Total Rows", "Total Columns",
-                   "Total Cells", "Overall Score (%)", "Health Status"],
+                   "Total Cells", "Use Case", "Target Column",
+                   "Overall Score (%)", "Health Status"],
         "Value": [datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                   len(df), len(df.columns), df.shape[0] * df.shape[1],
+                  context.get("use_case", "N/A"),
+                  context.get("label_col") or "Not Detected",
                   health["overall_score"], health["status"]],
     }).to_csv(buf, index=False)
 
@@ -77,11 +81,13 @@ def export_to_pdf(df: pd.DataFrame, results: Dict[str, Any]) -> bytes:
         return (b"PDF export requires fpdf2.\nInstall it with:  pip install fpdf2")
 
     health = results["health"]
+    context = results.get("context", {})
     now = datetime.now().strftime("%Y-%m-%d  %H:%M")
 
-    C_BG = (13, 17, 23); C_CARD = (22, 27, 34); C_CARD2 = (28, 33, 40)
-    C_TXT = (230, 237, 243); C_TXT2 = (139, 148, 158); C_BLUE = (88, 166, 255)
-    C_GREEN = (63, 185, 80); C_YELLOW = (210, 153, 34); C_RED = (248, 81, 73)
+    C_BG = (255, 255, 255); C_CARD = (255, 255, 255); C_CARD2 = (240, 240, 240)
+    C_TXT = (0, 0, 0); C_TXT2 = (80, 80, 80); C_BLUE = (0, 0, 0)
+    C_GREEN = (34, 197, 94); C_YELLOW = (245, 158, 11); C_RED = (239, 68, 68)
+    C_BORDER = (150, 150, 150)
 
     def dim_color(score: float):
         return C_GREEN if score >= 80 else (C_YELLOW if score >= 60 else C_RED)
@@ -92,10 +98,12 @@ def export_to_pdf(df: pd.DataFrame, results: Dict[str, Any]) -> bytes:
             self.rect(0, 0, 210, 22, "F")
             self.set_font("Helvetica", "B", 12)
             self.set_text_color(*C_BLUE)
-            self.set_y(7)
-            self.cell(0, 8, "Data Quality Intelligence  -  Phase 1 Report",
-                      align="C")
-            self.ln(18)
+            self.set_y(5)
+            self.cell(0, 6, "Data Quality Intelligence (DQI) App Report", align="C", ln=True)
+            self.set_font("Helvetica", "I", 9)
+            self.set_text_color(*C_TXT2)
+            self.cell(0, 6, "Generated Automatically by the DQI Application", align="C", ln=True)
+            self.ln(8)
 
         def footer(self):
             self.set_y(-14)
@@ -105,7 +113,7 @@ def export_to_pdf(df: pd.DataFrame, results: Dict[str, Any]) -> bytes:
                       align="C")
 
         def section(self, title: str, color=None):
-            c = color or C_BLUE
+            c = C_TXT
             self.set_fill_color(*C_CARD)
             self.rect(self.get_x(), self.get_y(), 190, 9, "F")
             self.set_font("Helvetica", "B", 11)
@@ -126,22 +134,26 @@ def export_to_pdf(df: pd.DataFrame, results: Dict[str, Any]) -> bytes:
             self.set_fill_color(*C_CARD2)
             self.set_text_color(*C_TXT2)
             for h, w in zip(headers, widths):
-                self.cell(w, 7, str(h), border=0, fill=True, align="C")
+                self.cell(w, 7, str(h), border=1, fill=True, align="C")
             self.ln()
 
-        def tr(self, vals, widths, alt=False):
+        def tr(self, vals, widths, alt=False, vcols=None):
             self.set_font("Helvetica", "", 8)
-            self.set_fill_color(*(C_CARD if alt else C_CARD2))
-            self.set_text_color(*C_TXT)
-            for v, w in zip(vals, widths):
-                self.cell(w, 6, str(v)[:28], border=0, fill=True, align="C")
+            self.set_fill_color(*(C_CARD if alt else C_BG))
+            for i, (v, w) in enumerate(zip(vals, widths)):
+                if vcols and vcols[i]:
+                    self.set_text_color(*vcols[i])
+                else:
+                    self.set_text_color(*C_TXT)
+                self.cell(w, 6, str(v)[:28], border=1, fill=True, align="C")
             self.ln()
 
     pdf = DQReport()
     pdf.set_auto_page_break(auto=True, margin=18)
     pdf.set_fill_color(*C_BG)
     pdf.add_page()
-    pdf.rect(0, 0, 210, 297, "F")
+    pdf.set_draw_color(*C_BORDER)
+    pdf.set_draw_color(*C_BORDER)
 
     sc = health["overall_score"]
     status = health["status"]
@@ -154,10 +166,13 @@ def export_to_pdf(df: pd.DataFrame, results: Dict[str, Any]) -> bytes:
     pdf.ln(4)
 
     pdf.section("Dataset Overview")
-    pdf.kv("Total Rows", f"{len(df):,}")
-    pdf.kv("Total Columns", f"{len(df.columns):,}")
-    pdf.kv("Total Cells", f"{df.shape[0] * df.shape[1]:,}")
-    pdf.kv("Analysis Date", now)
+    pdf.th(["Metric", "Value"], [95, 95])
+    pdf.tr(["Total Rows", f"{len(df):,}"], [95, 95], alt=False)
+    pdf.tr(["Total Columns", f"{len(df.columns):,}"], [95, 95], alt=True)
+    pdf.tr(["Total Cells", f"{df.shape[0] * df.shape[1]:,}"], [95, 95], alt=False)
+    pdf.tr(["Use Case", context.get("use_case", "N/A")], [95, 95], alt=True)
+    pdf.tr(["Target Column", context.get("label_col") or "Not Detected"], [95, 95], alt=False)
+    pdf.tr(["Analysis Date", now], [95, 95], alt=True)
     pdf.ln(5)
 
     pdf.section("Quality Dimension Scores")
@@ -167,8 +182,7 @@ def export_to_pdf(df: pd.DataFrame, results: Dict[str, Any]) -> bytes:
     for i, (dim, sc_d) in enumerate(health["dimension_scores"].items()):
         w_pct = health["weights"][dim] * 100
         dim_stat = "Excellent" if sc_d >= 80 else ("Good" if sc_d >= 60 else "Poor")
-        pdf.tr([dim, f"{sc_d:.1f}%", f"{w_pct:.0f}%", dim_stat], wds,
-               alt=(i % 2 == 0))
+        pdf.tr([dim, f"{sc_d:.1f}%", f"{w_pct:.0f}%", dim_stat], wds, alt=(i % 2 == 0))
     pdf.ln(6)
 
     sections = [
@@ -205,9 +219,10 @@ def export_to_pdf(df: pd.DataFrame, results: Dict[str, Any]) -> bytes:
 
     for key, title, kv_rows in sections:
         sc_val = results[key]["score_pct"]
-        pdf.section(title, color=dim_color(sc_val))
-        for label, value, col in kv_rows:
-            pdf.kv(label, value, col)
+        pdf.section(title)
+        pdf.th(["Metric", "Value"], [110, 80])
+        for idx, (label, value, col) in enumerate(kv_rows):
+            pdf.tr([label, value], [110, 80], alt=(idx % 2 == 0))
         pdf.ln(5)
 
     comp_detail = results["completeness"]["detail"]

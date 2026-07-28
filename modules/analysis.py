@@ -1,0 +1,507 @@
+"""
+Phase 1 - Multi-Dimensional Data Quality Analysis Module
+Implements: Completeness, Accuracy, Consistency, Uniqueness,
+            Class Balance, Label Quality
+"""
+
+from __future__ import annotations
+
+import warnings
+from typing import Any, Dict, List, Optional
+
+import numpy as np
+import pandas as pd
+from scipy import stats
+
+warnings.filterwarnings("ignore")
+
+USE_CASE_CONFIG: Dict[str, Dict[str, Any]] = {
+    "Fraud Detection": {
+        "target_names": [
+            "fraud", "is_fraud", "fraud_flag", "fraud_label", "fraudulent",
+            "chargeback", "is_chargeback", "suspicious", "transaction_status",
+            "target", "label", "class", "status", "outcome",
+        ],
+        "feature_keywords": [
+            "amount", "transaction", "merchant", "device", "customer",
+            "card", "channel", "location", "time", "timestamp", "velocity",
+            "country", "ip", "payment", "region",
+        ],
+        "description": (
+            "Fraud mode prioritizes transaction behavior, merchant/device signals, "
+            "and fraud-oriented target detection."
+        ),
+    },
+    "Credit Risk Detection": {
+        "target_names": [
+            "default", "loan_status", "credit_risk", "risk", "bad_loan",
+            "delinquent", "late_payment", "repayment_status", "status",
+            "outcome", "target", "label", "class",
+        ],
+        "feature_keywords": [
+            "income", "credit", "loan", "debt", "score", "limit", "utilization",
+            "balance", "age", "employment", "tenure", "emi", "repayment",
+            "interest", "dti", "region",
+        ],
+        "description": (
+            "Credit risk mode prioritizes borrower capacity, credit profile, "
+            "loan exposure, and repayment-related target detection."
+        ),
+    },
+}
+
+
+def _status(score_pct: float) -> str:
+    if score_pct >= 80:
+        return "Excellent"
+    if score_pct >= 60:
+        return "Good"
+    return "Poor"
+
+
+def _normalized_map(columns: pd.Index) -> Dict[str, str]:
+    return {str(col).strip().lower(): str(col) for col in columns}
+
+
+def _infer_binary_candidate(df: pd.DataFrame, priority: List[str]) -> Optional[str]:
+    normalized = _normalized_map(df.columns)
+    for name in priority:
+        if name in normalized:
+            return normalized[name]
+
+    candidates: List[tuple[str, int]] = []
+    for col in df.columns:
+        n_unique = df[col].dropna().nunique()
+        if 2 <= n_unique <= 15:
+            candidates.append((str(col), int(n_unique)))
+    if candidates:
+        return min(candidates, key=lambda item: item[1])[0]
+    return None
+
+
+def build_use_case_context(df: pd.DataFrame, use_case: str) -> Dict[str, Any]:
+    cfg = USE_CASE_CONFIG.get(use_case, USE_CASE_CONFIG["Fraud Detection"])
+    normalized = _normalized_map(df.columns)
+
+    preferred_label = _infer_binary_candidate(df, cfg["target_names"])
+    relevant_cols: List[str] = []
+    for col in df.columns:
+        col_name = str(col).lower()
+        if any(keyword in col_name for keyword in cfg["feature_keywords"]):
+            relevant_cols.append(str(col))
+
+    if preferred_label and preferred_label not in relevant_cols:
+        relevant_cols.append(preferred_label)
+
+    numeric_cols = df.select_dtypes(include=[np.number]).columns.astype(str).tolist()
+    if len(relevant_cols) < 3:
+        for col in numeric_cols:
+            if col not in relevant_cols:
+                relevant_cols.append(col)
+            if len(relevant_cols) >= min(6, len(df.columns)):
+                break
+
+    if not relevant_cols:
+        relevant_cols = df.columns.astype(str).tolist()
+
+    scoped_cols = [col for col in relevant_cols if col in df.columns]
+    scoped_df = df[scoped_cols].copy()
+    excluded_cols = [str(col) for col in df.columns if str(col) not in scoped_cols]
+
+    return {
+        "use_case": use_case,
+        "description": cfg["description"],
+        "label_col": preferred_label,
+        "scoped_columns": scoped_cols,
+        "excluded_columns": excluded_cols,
+        "scoped_df": scoped_df,
+        "scoped_numeric_cols": scoped_df.select_dtypes(include=[np.number]).columns.astype(str).tolist(),
+    }
+
+
+def analyze_completeness(df: pd.DataFrame) -> Dict[str, Any]:
+    missing_count = df.isnull().sum()
+    missing_pct = (missing_count / len(df) * 100).round(2)
+    total_missing = int(missing_count.sum())
+    total_cells = df.shape[0] * df.shape[1]
+    missing_rate = round(total_missing / total_cells * 100, 2) if total_cells else 0.0
+    score = max(0.0, min(1.0, 1.0 - total_missing / total_cells)) if total_cells else 1.0
+
+    detail = pd.DataFrame({
+        "Column": df.columns.tolist(),
+        "Data Type": [str(df[c].dtype) for c in df.columns],
+        "Total Values": [len(df)] * len(df.columns),
+        "Missing Count": missing_count.values.tolist(),
+        "Missing %": missing_pct.values.tolist(),
+        "Present Count": (len(df) - missing_count).values.tolist(),
+        "Status": [
+            "Complete" if m == 0 else f"{p:.1f}% Missing"
+            for m, p in zip(missing_count.values, missing_pct.values)
+        ],
+    })
+
+    return {
+        "score": score,
+        "score_pct": round(score * 100, 2),
+        "status": _status(score * 100),
+        "total_missing": total_missing,
+        "total_cells": total_cells,
+        "missing_rate": missing_rate,
+        "columns_with_missing": int((missing_count > 0).sum()),
+        "missing_per_col": missing_count.to_dict(),
+        "detail": detail,
+    }
+
+
+def analyze_accuracy(df: pd.DataFrame, label_col: Optional[str] = None) -> Dict[str, Any]:
+    numeric_cols = df.select_dtypes(include=[np.number]).columns.astype(str).tolist()
+    if label_col and label_col in numeric_cols:
+        numeric_cols.remove(label_col)
+
+    if not numeric_cols:
+        return {
+            "score": 1.0,
+            "score_pct": 100.0,
+            "status": "Excellent",
+            "total_outliers_zscore": 0,
+            "total_outliers_iqr": 0,
+            "total_numeric_cells": 0,
+            "numeric_cols": [],
+            "outlier_data": {},
+            "detail": pd.DataFrame(),
+        }
+
+    rows, total_z, total_iqr, total_cells = [], 0, 0, 0
+    outlier_data: Dict[str, Any] = {}
+
+    for col in numeric_cols:
+        series = df[col].dropna()
+        n = len(series)
+        if n < 4:
+            continue
+
+        total_cells += n
+        z = np.abs(stats.zscore(series.values.astype(float)))
+        z_mask = z > 3
+        n_z = int(z_mask.sum())
+
+        q1, q3 = float(series.quantile(0.25)), float(series.quantile(0.75))
+        iqr = q3 - q1
+        lo, hi = q1 - 1.5 * iqr, q3 + 1.5 * iqr
+        iqr_mask = (series < lo) | (series > hi)
+        n_iqr = int(iqr_mask.sum())
+
+        total_z += n_z
+        total_iqr += n_iqr
+        outlier_data[col] = {
+            "values": series.values.astype(float),
+            "z_outliers": series[z_mask].values.astype(float),
+            "iqr_outliers": series[iqr_mask].values.astype(float),
+            "Q1": q1,
+            "Q3": q3,
+            "IQR": iqr,
+            "lower": lo,
+            "upper": hi,
+        }
+        rows.append({
+            "Column": col,
+            "Total Values": n,
+            "Z-Score Outliers": n_z,
+            "Z-Score %": round(n_z / n * 100, 2),
+            "IQR Outliers": n_iqr,
+            "IQR %": round(n_iqr / n * 100, 2),
+            "Mean": round(float(series.mean()), 4),
+            "Std Dev": round(float(series.std()), 4),
+            "Q1": round(q1, 4),
+            "Q3": round(q3, 4),
+            "Min": round(float(series.min()), 4),
+            "Max": round(float(series.max()), 4),
+        })
+
+    score = max(0.0, min(1.0, 1.0 - total_iqr / total_cells)) if total_cells else 1.0
+    return {
+        "score": score,
+        "score_pct": round(score * 100, 2),
+        "status": _status(score * 100),
+        "total_outliers_zscore": total_z,
+        "total_outliers_iqr": total_iqr,
+        "total_numeric_cells": total_cells,
+        "numeric_cols": numeric_cols,
+        "outlier_data": outlier_data,
+        "detail": pd.DataFrame(rows) if rows else pd.DataFrame(),
+    }
+
+
+def analyze_consistency(df: pd.DataFrame) -> Dict[str, Any]:
+    rows, total_issues, total_checked = [], 0, 0
+
+    for col in df.columns:
+        series = df[col]
+        non_null = series.dropna()
+        n_non_null = len(non_null)
+        issues = 0
+        issue_types: List[str] = []
+
+        if series.dtype == object and n_non_null > 0:
+            as_num = pd.to_numeric(non_null, errors="coerce")
+            n_num_like = int(as_num.notna().sum())
+            n_str_like = n_non_null - n_num_like
+            if 0 < n_num_like < n_non_null and n_str_like > 0:
+                mix = min(n_num_like, n_str_like)
+                issues += mix
+                issue_types.append(f"Mixed types ({n_num_like} num / {n_str_like} text)")
+
+            ws = int(non_null.apply(lambda x: isinstance(x, str) and x != x.strip()).sum())
+            if ws > 0:
+                issues += ws
+                issue_types.append(f"Whitespace padding ({ws})")
+
+        elif str(series.dtype) in ("float64", "float32"):
+            inf_count = int(np.isinf(non_null).sum())
+            if inf_count:
+                issues += inf_count
+                issue_types.append(f"Inf values ({inf_count})")
+
+        total_issues += issues
+        total_checked += n_non_null
+        cons_pct = round((1 - issues / n_non_null) * 100, 2) if n_non_null else 100.0
+        rows.append({
+            "Column": col,
+            "Data Type": str(series.dtype),
+            "Checked": n_non_null,
+            "Issues": issues,
+            "Issue Type": "; ".join(issue_types) if issue_types else "None",
+            "Consistency %": cons_pct,
+            "Status": "Consistent" if issues == 0 else f"{issues} Issues",
+        })
+
+    score = max(0.0, min(1.0, 1.0 - total_issues / total_checked)) if total_checked else 1.0
+    return {
+        "score": score,
+        "score_pct": round(score * 100, 2),
+        "status": _status(score * 100),
+        "total_issues": total_issues,
+        "columns_with_issues": sum(1 for r in rows if r["Issues"] > 0),
+        "detail": pd.DataFrame(rows),
+    }
+
+
+def analyze_uniqueness(df: pd.DataFrame) -> Dict[str, Any]:
+    n_rows = len(df)
+    n_dups = int(df.duplicated().sum())
+    score = max(0.0, min(1.0, 1.0 - n_dups / n_rows)) if n_rows else 1.0
+
+    col_rows = []
+    for col in df.columns:
+        n_uniq = int(df[col].nunique())
+        n_non_null = int(df[col].notna().sum())
+        u_pct = round(n_uniq / n_non_null * 100, 2) if n_non_null else 0.0
+        col_rows.append({
+            "Column": col,
+            "Unique Values": n_uniq,
+            "Non-null": n_non_null,
+            "Uniqueness %": u_pct,
+            "Cardinality": "High" if u_pct > 80 else ("Medium" if u_pct > 20 else "Low"),
+        })
+
+    return {
+        "score": score,
+        "score_pct": round(score * 100, 2),
+        "status": _status(score * 100),
+        "total_rows": n_rows,
+        "duplicate_rows": n_dups,
+        "unique_rows": n_rows - n_dups,
+        "duplicate_rate": round(n_dups / n_rows * 100, 2) if n_rows else 0.0,
+        "detail": pd.DataFrame(col_rows),
+    }
+
+
+def analyze_class_balance(df: pd.DataFrame, label_col: Optional[str]) -> Dict[str, Any]:
+    empty = {
+        "score": 1.0,
+        "score_pct": 100.0,
+        "status": "Excellent",
+        "label_col": None,
+        "n_classes": 0,
+        "imbalance_ratio": 1.0,
+        "entropy_score": 1.0,
+        "max_entropy": 1.0,
+        "class_counts": pd.Series(dtype="int64"),
+        "detail": pd.DataFrame(),
+        "message": "No suitable target column detected for the selected use case",
+    }
+    if label_col is None or label_col not in df.columns:
+        return empty
+
+    counts = df[label_col].value_counts()
+    n_classes = len(counts)
+    if n_classes < 2:
+        return {
+            **empty,
+            "label_col": label_col,
+            "message": "Only one class found - balance N/A",
+        }
+
+    max_c, min_c = int(counts.max()), int(counts.min())
+    imbalance_ratio = round(max_c / min_c, 2) if min_c > 0 else float("inf")
+
+    probs = counts / counts.sum()
+    max_ent = float(np.log2(n_classes))
+    actual_ent = float(-np.sum(probs * np.log2(probs + 1e-10)))
+    score = float(actual_ent / max_ent) if max_ent > 0 else 1.0
+    score = max(0.0, min(1.0, score))
+
+    class_df = pd.DataFrame({
+        "Class": counts.index.astype(str).tolist(),
+        "Count": counts.values.tolist(),
+        "Percentage %": [round(v / counts.sum() * 100, 2) for v in counts.values],
+        "Expected %": [round(100 / n_classes, 2)] * n_classes,
+    })
+
+    return {
+        "score": score,
+        "score_pct": round(score * 100, 2),
+        "status": _status(score * 100),
+        "label_col": label_col,
+        "n_classes": n_classes,
+        "imbalance_ratio": imbalance_ratio,
+        "entropy_score": round(actual_ent, 4),
+        "max_entropy": round(max_ent, 4),
+        "class_counts": counts,
+        "detail": class_df,
+        "message": f"Target column detected for {label_col}",
+    }
+
+
+def analyze_label_quality(df: pd.DataFrame, label_col: Optional[str]) -> Dict[str, Any]:
+    empty = {
+        "score": 1.0,
+        "score_pct": 100.0,
+        "status": "Excellent",
+        "label_col": None,
+        "n_noisy_labels": 0,
+        "noise_rate": 0.0,
+        "n_missing_labels": 0,
+        "n_classes": 0,
+        "label_counts": pd.Series(dtype="int64"),
+        "detail": pd.DataFrame(),
+        "message": "No suitable label column detected for the selected use case",
+    }
+    if label_col is None or label_col not in df.columns:
+        return empty
+
+    feature_cols = df.select_dtypes(include=[np.number]).columns.astype(str).tolist()
+    if label_col in feature_cols:
+        feature_cols.remove(label_col)
+
+    n_rows = len(df)
+    noise_count = 0
+    n_miss_labels = int(df[label_col].isnull().sum())
+
+    if len(feature_cols) >= 2:
+        try:
+            tmp = df[feature_cols].copy()
+            tmp["__label__"] = df[label_col].values
+            tmp["__hash__"] = tmp[feature_cols].apply(
+                lambda row: hash(tuple(row.dropna())),
+                axis=1,
+            )
+            for _, grp in tmp.groupby("__hash__")["__label__"]:
+                if grp.nunique() > 1:
+                    noise_count += len(grp) - 1
+        except Exception:
+            noise_count = 0
+
+    noise_rate = noise_count / n_rows if n_rows else 0.0
+    score = max(0.0, min(1.0, 1.0 - noise_rate))
+
+    label_counts = df[label_col].value_counts()
+    label_df = pd.DataFrame({
+        "Label": label_counts.index.astype(str).tolist(),
+        "Count": label_counts.values.tolist(),
+        "Percentage %": [round(v / label_counts.sum() * 100, 2) for v in label_counts.values],
+    })
+
+    return {
+        "score": score,
+        "score_pct": round(score * 100, 2),
+        "status": _status(score * 100),
+        "label_col": label_col,
+        "n_noisy_labels": noise_count,
+        "noise_rate": round(noise_rate * 100, 2),
+        "n_missing_labels": n_miss_labels,
+        "n_classes": int(df[label_col].nunique()),
+        "label_counts": label_counts,
+        "detail": label_df,
+        "message": f"Label column detected for {label_col}",
+    }
+
+
+WEIGHTS = {
+    "Completeness": 0.20,
+    "Accuracy": 0.20,
+    "Consistency": 0.15,
+    "Uniqueness": 0.15,
+    "Class Balance": 0.15,
+    "Label Quality": 0.15,
+}
+
+
+def compute_health_score(comp, acc, cons, uniq, bal, lq) -> Dict[str, Any]:
+    raw_scores = {
+        "Completeness": comp["score"],
+        "Accuracy": acc["score"],
+        "Consistency": cons["score"],
+        "Uniqueness": uniq["score"],
+        "Class Balance": bal["score"],
+        "Label Quality": lq["score"],
+    }
+    overall = round(sum(raw_scores[dim] * WEIGHTS[dim] for dim in raw_scores) * 100, 2)
+
+    if overall >= 80:
+        status, color, bg = "Excellent", "#3fb950", "rgba(63,185,80,0.10)"
+    elif overall >= 60:
+        status, color, bg = "Good", "#d29922", "rgba(210,153,34,0.10)"
+    else:
+        status, color, bg = "Poor", "#f85149", "rgba(248,81,73,0.10)"
+
+    return {
+        "overall_score": overall,
+        "status": status,
+        "status_color": color,
+        "status_bg": bg,
+        "dimension_scores": {k: round(v * 100, 2) for k, v in raw_scores.items()},
+        "raw_scores": raw_scores,
+        "weights": WEIGHTS,
+    }
+
+
+def run_full_analysis(df: pd.DataFrame, use_case: str = "Fraud Detection") -> Dict[str, Any]:
+    context = build_use_case_context(df, use_case)
+    scoped_df = context["scoped_df"]
+    label_col = context["label_col"]
+
+    comp = analyze_completeness(scoped_df)
+    acc = analyze_accuracy(scoped_df, label_col=label_col)
+    cons = analyze_consistency(scoped_df)
+    uniq = analyze_uniqueness(scoped_df)
+    bal = analyze_class_balance(scoped_df, label_col=label_col)
+    lq = analyze_label_quality(scoped_df, label_col=label_col)
+    hlth = compute_health_score(comp, acc, cons, uniq, bal, lq)
+
+    return {
+        "context": {
+            "use_case": use_case,
+            "label_col": label_col,
+            "scoped_columns": context["scoped_columns"],
+            "excluded_columns": context["excluded_columns"],
+            "description": context["description"],
+        },
+        "completeness": comp,
+        "accuracy": acc,
+        "consistency": cons,
+        "uniqueness": uniq,
+        "class_balance": bal,
+        "label_quality": lq,
+        "health": hlth,
+    }

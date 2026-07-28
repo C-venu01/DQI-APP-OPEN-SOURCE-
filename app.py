@@ -7,6 +7,7 @@ Streamlit dashboard.  Run with:  streamlit run app.py
 import streamlit as st
 import pandas as pd
 import numpy as np
+import inspect
 from datetime import datetime
 
 from modules import analysis as A
@@ -65,26 +66,34 @@ st.markdown("""
 }
 section[data-testid="stSidebar"] {
     background:
-        linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.98));
-    border-right: 1px solid var(--divider);
+        linear-gradient(180deg, #eaf2ff 0%, #ddeafe 50%, #f5f9ff 100%);
+    border-right: 1px solid rgba(91, 140, 255, 0.16);
 }
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
 [data-testid="stSidebar"] label,
 h1, h2, h3, h4, h5, h6, p, span, label, div {
     color: var(--text);
 }
+.sidebar-section-label {
+    color: #33517e;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin: 4px 0 10px 0;
+}
 .block-container {
-    padding-top: 2rem;
+    padding-top: 1.5rem;
     padding-bottom: 2.5rem;
     max-width: 1440px;
 }
 .topbar {
     display: flex;
     justify-content: space-between;
-    gap: 16px;
+    gap: 20px;
     align-items: center;
-    padding: 18px 22px;
-    margin-bottom: 18px;
+    padding: 22px 26px;
+    margin-bottom: 22px;
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.88));
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
@@ -92,48 +101,22 @@ h1, h2, h3, h4, h5, h6, p, span, label, div {
     backdrop-filter: blur(12px);
 }
 .topbar-title {
-    font-size: 26px;
+    font-size: 28px;
     line-height: 1.2;
     font-weight: 700;
     letter-spacing: -0.03em;
+    text-transform: uppercase;
 }
 .topbar-subtitle {
     color: var(--text-muted);
     font-size: 14px;
-    margin-top: 4px;
+    margin-top: 6px;
 }
 .topbar-meta {
     text-align: right;
     color: var(--text-secondary);
     font-size: 13px;
     line-height: 1.5;
-}
-.brand-shell {
-    padding: 18px;
-    margin-bottom: 18px;
-    border-radius: var(--radius-md);
-    background: linear-gradient(180deg, rgba(91, 140, 255, 0.10), rgba(255, 255, 255, 0.96));
-    border: 1px solid rgba(91, 140, 255, 0.16);
-    box-shadow: var(--shadow-sm);
-}
-.brand-kicker {
-    color: #1d4ed8;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    font-size: 11px;
-    font-weight: 700;
-    margin-bottom: 8px;
-}
-.brand-title {
-    font-size: 22px;
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    margin-bottom: 8px;
-}
-.brand-copy {
-    color: var(--text-secondary);
-    font-size: 13px;
-    line-height: 1.55;
 }
 .glass-card, .kpi-card, .dim-card, .hero {
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(248, 250, 252, 0.98));
@@ -170,7 +153,7 @@ h1, h2, h3, h4, h5, h6, p, span, label, div {
 }
 .dim-card {
     padding: 18px 20px;
-    margin-bottom: 12px;
+    margin-bottom: 14px;
 }
 .badge {
     padding: 5px 12px;
@@ -182,7 +165,7 @@ h1, h2, h3, h4, h5, h6, p, span, label, div {
     border: 1px solid rgba(148, 163, 184, 0.18);
 }
 .hero {
-    padding: 30px;
+    padding: 32px;
     text-align: left;
 }
 .hero-title {
@@ -222,7 +205,7 @@ h1, h2, h3, h4, h5, h6, p, span, label, div {
     line-height: 1.2;
     font-weight: 700;
     letter-spacing: -0.03em;
-    margin: 6px 0 18px 0;
+    margin: 6px 0 16px 0;
 }
 .section-title::after {
     content: "";
@@ -234,7 +217,7 @@ h1, h2, h3, h4, h5, h6, p, span, label, div {
     color: var(--text-muted);
     font-size: 14px;
     margin-top: -8px;
-    margin-bottom: 18px;
+    margin-bottom: 20px;
 }
 .stDataFrame, div[data-testid="stMetric"] {
     border: 1px solid var(--border);
@@ -255,6 +238,7 @@ div[data-testid="stMetricValue"] {
 div[data-baseweb="tab-list"] {
     gap: 8px;
     background: transparent;
+    margin-bottom: 10px;
 }
 button[data-baseweb="tab"] {
     background: rgba(248, 250, 252, 0.95);
@@ -301,18 +285,34 @@ div[data-baseweb="select"] > div,
     background: rgba(255, 255, 255, 0.96) !important;
     color: var(--text) !important;
 }
+.stFileUploader,
+.stSelectbox,
+.stRadio,
+.stSlider,
+.stDownloadButton,
+.stButton,
+.stAlert,
+.stDataFrame,
+.stPlotlyChart {
+    margin-bottom: 0.75rem;
+}
 .stRadio > div {
     gap: 10px;
 }
 [data-testid="stSidebar"] .stRadio label {
     background: rgba(248, 250, 252, 0.95);
-    border: 1px solid transparent;
+    border: 1px solid rgba(91, 140, 255, 0.08);
     border-radius: 14px;
     padding: 10px 12px;
 }
 [data-testid="stSidebar"] .stRadio label:has(input:checked) {
     background: rgba(91, 140, 255, 0.10);
     border-color: rgba(91, 140, 255, 0.28);
+}
+[data-testid="stSidebar"] [data-baseweb="select"] > div,
+[data-testid="stSidebar"] .stFileUploader > div > div {
+    background: rgba(255, 255, 255, 0.9) !important;
+    border: 1px solid rgba(91, 140, 255, 0.14) !important;
 }
 .stAlert {
     border-radius: 16px;
@@ -367,13 +367,14 @@ def topbar(df, health):
     else:
         meta = (f"{len(df):,} rows · {len(df.columns):,} columns · "
                 f"{health['overall_score']:.1f}% health")
+    use_case = st.session_state.get("use_case", "Fraud Detection")
     st.markdown(
         f"""
         <div class="topbar">
             <div>
-                <div class="topbar-title">Data Quality Intelligence</div>
+                <div class="topbar-title">Data Control Center</div>
                 <div class="topbar-subtitle">
-                    Enterprise-grade multi-dimensional data quality evaluation
+                    Enterprise-grade multi-dimensional data quality evaluation for {use_case}
                 </div>
             </div>
             <div class="topbar-meta">
@@ -390,25 +391,26 @@ if "df" not in st.session_state:
     st.session_state.df = None
 if "results" not in st.session_state:
     st.session_state.results = None
+if "use_case" not in st.session_state:
+    st.session_state.use_case = "Fraud Detection"
 
 # ── Sidebar ─────────────────────────────────────────────────────────────────
 with st.sidebar:
-    st.markdown("""
-    <div class="brand-shell">
-        <div class="brand-kicker">Major Project</div>
-        <div class="brand-title">DQI Control Center</div>
-        <div class="brand-copy">
-            Premium decision workspace for evaluating completeness, accuracy,
-            consistency, uniqueness, class balance, and label quality.
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-    st.markdown("---")
+    st.markdown('<div class="sidebar-section-label">Dataset Workflow</div>',
+                unsafe_allow_html=True)
+
+    st.session_state.use_case = st.selectbox(
+        "Purpose",
+        ["Fraud Detection", "Credit Risk Detection"],
+        index=0 if st.session_state.use_case == "Fraud Detection" else 1,
+    )
 
     uploaded = st.file_uploader("Upload CSV dataset", type=["csv"])
     use_sample = st.button("Load sample dataset", use_container_width=True)
 
     st.markdown("---")
+    st.markdown('<div class="sidebar-section-label">Navigation</div>',
+                unsafe_allow_html=True)
     page = st.radio("Navigation", [
         "Overview",
         "Quality Analysis",
@@ -416,41 +418,64 @@ with st.sidebar:
         "Visualizations",
         "Detailed Metrics",
         "Export Report",
-    ])
+    ], label_visibility="collapsed")
     st.markdown("---")
     st.caption("Dimensions: Completeness · Accuracy · Consistency · "
                "Uniqueness · Class Balance · Label Quality")
 
 # ── Load data ───────────────────────────────────────────────────────────────
-def _build_sample():
+def _build_sample(use_case: str):
     rng = np.random.default_rng(42)
     n = 600
-    df = pd.DataFrame({
-        "age": rng.integers(18, 75, n).astype(float),
-        "income": rng.normal(55000, 18000, n).round(2),
-        "credit_score": rng.integers(300, 850, n).astype(float),
-        "loan_amount": rng.normal(15000, 7000, n).round(2),
-        "region": rng.choice(["North", "South", "East", "West"], n),
-        "default": rng.choice([0, 1], n, p=[0.85, 0.15]),
-    })
-    # inject quality issues
-    df.loc[rng.choice(n, 40, replace=False), "income"] = np.nan
-    df.loc[rng.choice(n, 15, replace=False), "credit_score"] = np.nan
-    df.loc[rng.choice(n, 8, replace=False), "loan_amount"] = rng.normal(90000, 5000, 8)
-    df = pd.concat([df, df.iloc[:12]], ignore_index=True)  # duplicates
+    if use_case == "Fraud Detection":
+        df = pd.DataFrame({
+            "transaction_amount": rng.normal(2200, 1400, n).round(2),
+            "transaction_hour": rng.integers(0, 24, n).astype(float),
+            "merchant_risk_score": rng.integers(1, 100, n).astype(float),
+            "device_change_count": rng.integers(0, 6, n).astype(float),
+            "region": rng.choice(["North", "South", "East", "West"], n),
+            "payment_channel": rng.choice(["Card", "UPI", "Wallet", "NetBanking"], n),
+            "fraud": rng.choice([0, 1], n, p=[0.92, 0.08]),
+        })
+        df.loc[rng.choice(n, 35, replace=False), "transaction_amount"] = np.nan
+        df.loc[rng.choice(n, 12, replace=False), "merchant_risk_score"] = np.nan
+        df.loc[rng.choice(n, 10, replace=False), "transaction_amount"] = rng.normal(15000, 2500, 10)
+    else:
+        df = pd.DataFrame({
+            "age": rng.integers(18, 75, n).astype(float),
+            "income": rng.normal(55000, 18000, n).round(2),
+            "credit_score": rng.integers(300, 850, n).astype(float),
+            "loan_amount": rng.normal(15000, 7000, n).round(2),
+            "region": rng.choice(["North", "South", "East", "West"], n),
+            "default": rng.choice([0, 1], n, p=[0.85, 0.15]),
+        })
+        df.loc[rng.choice(n, 40, replace=False), "income"] = np.nan
+        df.loc[rng.choice(n, 15, replace=False), "credit_score"] = np.nan
+        df.loc[rng.choice(n, 8, replace=False), "loan_amount"] = rng.normal(90000, 5000, 8)
+    df = pd.concat([df, df.iloc[:12]], ignore_index=True)
     return df
+
+
+def _run_analysis(df: pd.DataFrame, use_case: str):
+    try:
+        params = inspect.signature(A.run_full_analysis).parameters
+        if "use_case" in params:
+            return A.run_full_analysis(df, use_case=use_case)
+    except (TypeError, ValueError):
+        pass
+    return A.run_full_analysis(df)
 
 if uploaded is not None:
     try:
         st.session_state.df = pd.read_csv(uploaded)
-        st.session_state.results = A.run_full_analysis(st.session_state.df)
     except Exception as e:
         st.sidebar.error(f"Could not read CSV: {e}")
 elif use_sample:
-    st.session_state.df = _build_sample()
-    st.session_state.results = A.run_full_analysis(st.session_state.df)
+    st.session_state.df = _build_sample(st.session_state.use_case)
 
 df = st.session_state.df
+if df is not None:
+    st.session_state.results = _run_analysis(df, st.session_state.use_case)
 results = st.session_state.results
 
 # ── Empty state ─────────────────────────────────────────────────────────────
@@ -475,7 +500,14 @@ if df is None:
     st.info("Use the left workspace panel to upload a CSV dataset or load the sample dataset to begin.")
     st.stop()
 
-health = results["health"]
+health = results.get("health", {})
+analysis_context = results.get("context", {
+    "use_case": st.session_state.get("use_case", "Fraud Detection"),
+    "label_col": None,
+    "scoped_columns": df.columns.tolist() if df is not None else [],
+    "excluded_columns": [],
+    "description": ""
+})
 topbar(df, health)
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -484,6 +516,12 @@ topbar(df, health)
 if page == "Overview":
     section_header("Dataset Overview",
                    "High-level structure, data profile, and preview of the active dataset.")
+    st.info(
+        "Active mode: "
+        f"{analysis_context['use_case']} | "
+        f"Target column: {analysis_context['label_col'] or 'Not detected'} | "
+        f"Scoped columns: {len(analysis_context['scoped_columns'])} of {len(df.columns)}"
+    )
 
     c1, c2, c3, c4 = st.columns(4)
     c1.markdown(kpi("Rows", f"{len(df):,}"), unsafe_allow_html=True)
@@ -527,6 +565,11 @@ if page == "Overview":
 elif page == "Quality Analysis":
     section_header("Quality Analysis",
                    "Dimension-by-dimension review of integrity, balance, and reliability.")
+    st.caption(
+        f"Mode-specific analysis is currently scoped to: "
+        f"{', '.join(analysis_context['scoped_columns'][:8])}"
+        + (" ..." if len(analysis_context["scoped_columns"]) > 8 else "")
+    )
 
     comp = results["completeness"]; acc = results["accuracy"]
     cons = results["consistency"]; uniq = results["uniqueness"]
@@ -743,15 +786,17 @@ elif page == "Export Report":
     c1, c2 = st.columns(2)
 
     with c1:
-        st.markdown("#### 📄 PDF Report")
+        st.markdown("<div style='font-size: 18px; font-weight: bold;'>PDF Report</div>", unsafe_allow_html=True)
         st.caption("Formatted multi-section report with scores and tables.")
+        import importlib
+        importlib.reload(E)
         pdf_bytes = E.export_to_pdf(df, results)
         st.download_button("Download PDF", data=pdf_bytes,
                            file_name=f"DQI_Phase1_Report_{ts}.pdf",
                            mime="application/pdf", use_container_width=True)
 
     with c2:
-        st.markdown("#### 📑 CSV Report")
+        st.markdown("<div style='font-size: 18px; font-weight: bold;'>CSV Report</div>", unsafe_allow_html=True)
         st.caption("Structured tabular export of all metrics.")
         csv_bytes = E.export_to_csv(df, results)
         st.download_button("Download CSV", data=csv_bytes,

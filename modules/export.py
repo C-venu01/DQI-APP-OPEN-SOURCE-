@@ -10,7 +10,7 @@ from typing import Dict, Any
 
 
 def export_to_csv(df: pd.DataFrame, results: Dict[str, Any]) -> bytes:
-    health = results["health"]
+    rel_data = results.get("ensemble_reliability", {})
     context = results.get("context", {})
     buf = io.StringIO()
 
@@ -26,17 +26,17 @@ def export_to_csv(df: pd.DataFrame, results: Dict[str, Any]) -> bytes:
                   len(df), len(df.columns), df.shape[0] * df.shape[1],
                   context.get("use_case", "N/A"),
                   context.get("label_col") or "Not Detected",
-                  health["overall_score"], health["status"]],
+                  rel_data.get("reliability_score", "N/A"), rel_data.get("predicted_class", "N/A")],
     }).to_csv(buf, index=False)
 
-    sep("DIMENSION SCORES")
-    pd.DataFrame({
-        "Dimension": list(health["dimension_scores"].keys()),
-        "Score (%)": list(health["dimension_scores"].values()),
-        "Weight (%)": [w * 100 for w in health["weights"].values()],
-        "Status": ["Excellent" if s >= 80 else ("Good" if s >= 60 else "Poor")
-                   for s in health["dimension_scores"].values()],
-    }).to_csv(buf, index=False)
+    if rel_data:
+        fc = rel_data.get("feature_contributions", {})
+        pd.DataFrame({
+            "Dimension": list(fc.keys()),
+            "Score (%)": [v["score"] for v in fc.values()],
+            "Dynamic Weight (%)": [v["dynamic_weight"] for v in fc.values()],
+            "Justification": [v["justification"] for v in fc.values()],
+        }).to_csv(buf, index=False)
 
     sep("KEY METRICS")
     c, a, co, u, b, lq = (results["completeness"], results["accuracy"],
@@ -80,7 +80,7 @@ def export_to_pdf(df: pd.DataFrame, results: Dict[str, Any]) -> bytes:
     except ImportError:
         return (b"PDF export requires fpdf2.\nInstall it with:  pip install fpdf2")
 
-    health = results["health"]
+    rel_data = results.get("ensemble_reliability", {})
     context = results.get("context", {})
     now = datetime.now().strftime("%Y-%m-%d  %H:%M")
 
@@ -155,9 +155,15 @@ def export_to_pdf(df: pd.DataFrame, results: Dict[str, Any]) -> bytes:
     pdf.set_draw_color(*C_BORDER)
     pdf.set_draw_color(*C_BORDER)
 
-    sc = health["overall_score"]
-    status = health["status"]
-    scol = dim_color(sc)
+    if rel_data:
+        sc = rel_data["reliability_score"]
+        status = rel_data["predicted_class"]
+        scol = C_GREEN if status == "High" else (C_YELLOW if status == "Medium" else C_RED)
+    else:
+        sc = 0.0
+        status = "N/A"
+        scol = C_TXT
+
     pdf.set_font("Helvetica", "B", 40)
     pdf.set_text_color(*scol)
     pdf.cell(0, 22, f"{sc:.1f}%", align="C", ln=True)
@@ -176,13 +182,12 @@ def export_to_pdf(df: pd.DataFrame, results: Dict[str, Any]) -> bytes:
     pdf.ln(5)
 
     pdf.section("Quality Dimension Scores")
-    hdrs = ["Dimension", "Score (%)", "Weight (%)", "Status"]
-    wds = [75, 38, 38, 39]
-    pdf.th(hdrs, wds)
-    for i, (dim, sc_d) in enumerate(health["dimension_scores"].items()):
-        w_pct = health["weights"][dim] * 100
-        dim_stat = "Excellent" if sc_d >= 80 else ("Good" if sc_d >= 60 else "Poor")
-        pdf.tr([dim, f"{sc_d:.1f}%", f"{w_pct:.0f}%", dim_stat], wds, alt=(i % 2 == 0))
+    if rel_data:
+        hdrs = ["Dimension", "Score (%)", "Dyn. Weight (%)", "Justification"]
+        wds = [35, 25, 30, 100]
+        pdf.th(hdrs, wds)
+        for i, (dim, sc_d) in enumerate(rel_data["feature_contributions"].items()):
+            pdf.tr([dim.title().replace("_", " "), f"{sc_d['score']:.1f}%", f"{sc_d['dynamic_weight']:.1f}%", sc_d["justification"]], wds, alt=(i % 2 == 0))
     pdf.ln(6)
 
     sections = [

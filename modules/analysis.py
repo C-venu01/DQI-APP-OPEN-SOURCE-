@@ -437,44 +437,6 @@ def analyze_label_quality(df: pd.DataFrame, label_col: Optional[str]) -> Dict[st
     }
 
 
-WEIGHTS = {
-    "Completeness": 0.20,
-    "Accuracy": 0.20,
-    "Consistency": 0.15,
-    "Uniqueness": 0.15,
-    "Class Balance": 0.15,
-    "Label Quality": 0.15,
-}
-
-
-def compute_health_score(comp, acc, cons, uniq, bal, lq) -> Dict[str, Any]:
-    raw_scores = {
-        "Completeness": comp["score"],
-        "Accuracy": acc["score"],
-        "Consistency": cons["score"],
-        "Uniqueness": uniq["score"],
-        "Class Balance": bal["score"],
-        "Label Quality": lq["score"],
-    }
-    overall = round(sum(raw_scores[dim] * WEIGHTS[dim] for dim in raw_scores) * 100, 2)
-
-    if overall >= 80:
-        status, color, bg = "Excellent", "#3fb950", "rgba(63,185,80,0.10)"
-    elif overall >= 60:
-        status, color, bg = "Good", "#d29922", "rgba(210,153,34,0.10)"
-    else:
-        status, color, bg = "Poor", "#f85149", "rgba(248,81,73,0.10)"
-
-    return {
-        "overall_score": overall,
-        "status": status,
-        "status_color": color,
-        "status_bg": bg,
-        "dimension_scores": {k: round(v * 100, 2) for k, v in raw_scores.items()},
-        "raw_scores": raw_scores,
-        "weights": WEIGHTS,
-    }
-
 
 def run_full_analysis(df: pd.DataFrame, use_case: str = "Fraud Detection") -> Dict[str, Any]:
     context = build_use_case_context(df, use_case)
@@ -487,7 +449,19 @@ def run_full_analysis(df: pd.DataFrame, use_case: str = "Fraud Detection") -> Di
     uniq = analyze_uniqueness(scoped_df)
     bal = analyze_class_balance(scoped_df, label_col=label_col)
     lq = analyze_label_quality(scoped_df, label_col=label_col)
-    hlth = compute_health_score(comp, acc, cons, uniq, bal, lq)
+
+    # ── Objective 2: Ensemble Reliability Classification ───────────────
+    partial_results = {
+        "completeness": comp, "accuracy": acc, "consistency": cons,
+        "uniqueness": uniq, "class_balance": bal, "label_quality": lq,
+    }
+    try:
+        from modules.ensemble_model import predict_reliability
+        ensemble_result = predict_reliability(partial_results)
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        ensemble_result = None
 
     return {
         "context": {
@@ -503,5 +477,5 @@ def run_full_analysis(df: pd.DataFrame, use_case: str = "Fraud Detection") -> Di
         "uniqueness": uniq,
         "class_balance": bal,
         "label_quality": lq,
-        "health": hlth,
+        "ensemble_reliability": ensemble_result,
     }

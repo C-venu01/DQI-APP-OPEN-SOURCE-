@@ -1,6 +1,6 @@
 """
-Phase 1 - Visualization Module
-Light-theme Plotly charts for all quality dimensions.
+Phase 1 & 2 - Visualization Module
+Light-theme Plotly charts for all quality dimensions + ensemble reliability.
 """
 
 import plotly.graph_objects as go
@@ -203,4 +203,126 @@ def plot_gauge(score: float, status: str, color: str) -> go.Figure:
         title={"text": f"<b>{status}</b>", "font": {"color": color, "size": 20}}))
     fig.update_layout(**BASE_LAYOUT, height=290,
                       margin=dict(l=20, r=20, t=50, b=10))
+    return fig
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# OBJECTIVE 2 — Ensemble Reliability Visualizations
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def plot_reliability_gauge(score: float, predicted_class: str,
+                           color: str) -> go.Figure:
+    """Gauge chart for the unified reliability score."""
+    fig = go.Figure(go.Indicator(
+        mode="gauge+number", value=score, domain={"x": [0, 1], "y": [0, 1]},
+        number={"suffix": "%",
+                "font": {"color": color, "size": 50, "family": "Inter, Arial"}},
+        gauge={
+            "axis": {"range": [0, 100], "tickfont": {"color": TXT2, "size": 10},
+                     "tickcolor": BORDER, "tickwidth": 1},
+            "bar": {"color": color, "thickness": 0.22}, "bgcolor": CARD2,
+            "bordercolor": BORDER, "borderwidth": 1,
+            "steps": [
+                {"range": [0, 45], "color": "rgba(239,68,68,0.12)"},
+                {"range": [45, 70], "color": "rgba(245,158,11,0.10)"},
+                {"range": [70, 100], "color": "rgba(34,197,94,0.10)"}],
+            "threshold": {"line": {"color": color, "width": 3},
+                          "thickness": 0.82, "value": score}},
+        title={"text": f"<b>{predicted_class}</b>",
+               "font": {"color": color, "size": 20}}))
+    fig.update_layout(**BASE_LAYOUT, height=290,
+                      margin=dict(l=20, r=20, t=50, b=10))
+    return fig
+
+
+def plot_class_probabilities(class_probs: Dict[str, float]) -> go.Figure:
+    """Horizontal bar chart showing probability distribution across classes."""
+    classes = list(class_probs.keys())
+    probs = list(class_probs.values())
+    level_colors = {
+        "Low": RED, "Medium": YELLOW, "High": GREEN,
+    }
+    colors = [level_colors.get(c, BLUE) for c in classes]
+
+    fig = go.Figure(go.Bar(
+        x=probs, y=classes, orientation="h",
+        marker=dict(color=colors, line=dict(color=BORDER, width=1)),
+        text=[f"{p:.1f}%" for p in probs], textposition="outside",
+        textfont=dict(color=TXT2, size=11),
+        hovertemplate="<b>%{y}</b><br>Probability: <b>%{x:.1f}%</b><extra></extra>"))
+    fig.update_layout(
+        **BASE_LAYOUT,
+        title=dict(text="Class Probability Distribution",
+                   font=dict(color=TXT, size=15), x=0),
+        xaxis=dict(range=[0, 110], title="Probability (%)", **AXIS),
+        yaxis=dict(**AXIS), height=300, showlegend=False,
+        margin=DEFAULT_MARGIN)
+    return fig
+
+
+def plot_feature_importance(contributions: Dict[str, Dict]) -> go.Figure:
+    """Dual-bar chart: base importance vs actual dynamic weight applied."""
+    names = [n.replace("_", " ").title() for n in contributions.keys()]
+    base_imps = [v["base_importance"] for v in contributions.values()]
+    dynamic_weights = [v["dynamic_weight"] for v in contributions.values()]
+    justifications = [v["justification"] for v in contributions.values()]
+
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        x=base_imps, y=names, orientation="h",
+        name="Global Base Importance",
+        marker=dict(color=BLUE, line=dict(color=BORDER, width=1)),
+        text=[f"{v:.1f}%" for v in base_imps], textposition="outside",
+        textfont=dict(color=TXT2, size=10),
+        hovertemplate="<b>%{y}</b><br>Base Importance: <b>%{x:.1f}%</b><extra></extra>"))
+    fig.add_trace(go.Bar(
+        x=dynamic_weights, y=names, orientation="h",
+        name="Dynamic Sample Weight",
+        marker=dict(color=RED, opacity=0.7, line=dict(color=BORDER, width=1)),
+        text=[f"{v:.1f}%" for v in dynamic_weights], textposition="outside",
+        textfont=dict(color=TXT2, size=10),
+        customdata=justifications,
+        hovertemplate="<b>%{y}</b><br>Dynamic Weight: <b>%{x:.1f}%</b><br><i>%{customdata}</i><extra></extra>"))
+    fig.update_layout(
+        **BASE_LAYOUT, barmode="group",
+        title=dict(text="Dynamic Feature Weighting Breakdown",
+                   font=dict(color=TXT, size=15), x=0),
+        xaxis=dict(title="Percentage (%)", **AXIS),
+        yaxis=dict(**AXIS),
+        legend=dict(font=dict(color=TXT2, size=11), bgcolor=CARD,
+                    bordercolor=BORDER, borderwidth=1, orientation="h",
+                    yanchor="bottom", y=-0.28, xanchor="center", x=0.5),
+        height=400, margin=dict(l=120, r=40, t=60, b=70))
+    return fig
+
+
+def plot_estimator_votes(individual_preds: Dict[str, Dict]) -> go.Figure:
+    """Grouped bar chart showing each estimator's vote and confidence."""
+    estimator_labels = {
+        "rf": "Random Forest",
+        "gb": "Gradient Boosting",
+        "lr": "Logistic Regression",
+    }
+    names = [estimator_labels.get(k, k) for k in individual_preds.keys()]
+    confidences = [v["confidence"] for v in individual_preds.values()]
+    predictions = [v["prediction"] for v in individual_preds.values()]
+    level_colors = {
+        "Low": RED, "Medium": YELLOW, "High": GREEN,
+    }
+    colors = [level_colors.get(p, BLUE) for p in predictions]
+
+    fig = go.Figure(go.Bar(
+        x=confidences, y=names, orientation="h",
+        marker=dict(color=colors, line=dict(color=BORDER, width=1)),
+        text=[f"{p} ({c:.1f}%)" for p, c in zip(predictions, confidences)],
+        textposition="outside",
+        textfont=dict(color=TXT2, size=11),
+        hovertemplate="<b>%{y}</b><br>Prediction: <b>%{text}</b><extra></extra>"))
+    fig.update_layout(
+        **BASE_LAYOUT,
+        title=dict(text="Individual Estimator Votes",
+                   font=dict(color=TXT, size=15), x=0),
+        xaxis=dict(range=[0, 115], title="Confidence (%)", **AXIS),
+        yaxis=dict(**AXIS), height=280, showlegend=False,
+        margin=dict(l=140, r=40, t=60, b=50))
     return fig

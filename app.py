@@ -16,7 +16,7 @@ from modules import export as E
 
 # ─────────────────────────────────────────────────────────────────────────────
 st.set_page_config(
-    page_title="Data Quality Intelligence - Phase 1",
+    page_title="Data Quality Intelligence",
     page_icon="📈",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -58,6 +58,16 @@ st.markdown("""
         radial-gradient(circle at top right, rgba(20, 184, 166, 0.07), transparent 24%),
         linear-gradient(180deg, #f8fbff 0%, #f8fafc 48%, #eef4fb 100%);
     color: var(--text);
+}
+/* Hide all header anchor link icons completely */
+.stMarkdown a.header-anchor, 
+.stMarkdown h1 a, 
+.stMarkdown h2 a, 
+.stMarkdown h3 a, 
+.stMarkdown h4 a, 
+.stMarkdown h5 a, 
+.stMarkdown h6 a {
+    display: none !important;
 }
 [data-testid="stHeader"] {
     background: rgba(255, 255, 255, 0.84);
@@ -361,12 +371,12 @@ def section_header(title: str, subtitle: str = ""):
                     unsafe_allow_html=True)
 
 
-def topbar(df, health):
-    if df is None or health is None:
+def topbar(df, rel_data):
+    if df is None or rel_data is None:
         meta = "Awaiting dataset"
     else:
         meta = (f"{len(df):,} rows · {len(df.columns):,} columns · "
-                f"{health['overall_score']:.1f}% health")
+                f"{rel_data['reliability_score']:.1f}% reliability")
     use_case = st.session_state.get("use_case", "Fraud Detection")
     st.markdown(
         f"""
@@ -378,7 +388,7 @@ def topbar(df, health):
                 </div>
             </div>
             <div class="topbar-meta">
-                Phase 1 Assessment Engine<br>{meta}
+                Quality Assessment Engine<br>{meta}
             </div>
         </div>
         """,
@@ -406,7 +416,7 @@ with st.sidebar:
     )
 
     uploaded = st.file_uploader("Upload CSV dataset", type=["csv"])
-    use_sample = st.button("Load sample dataset", use_container_width=True)
+    use_sample = st.button("Load sample dataset", width='stretch')
 
     st.markdown("---")
     st.markdown('<div class="sidebar-section-label">Navigation</div>',
@@ -414,7 +424,7 @@ with st.sidebar:
     page = st.radio("Navigation", [
         "Overview",
         "Quality Analysis",
-        "Health Score",
+        "Reliability Score",
         "Visualizations",
         "Detailed Metrics",
         "Export Report",
@@ -486,21 +496,21 @@ if df is None:
         <div class="hero-title">Premium data quality review for operational datasets</div>
         <div class="hero-copy">
             Upload a CSV or launch the built-in sample to evaluate a dataset across six
-            enterprise quality dimensions and generate a unified health score designed
+            enterprise quality dimensions and generate a unified reliability score designed
             for analysis, stakeholder reporting, and export.
         </div>
         <div class="hero-grid">
             <div class="hero-chip"><strong>Completeness</strong><br>Missing-value coverage and field-level visibility.</div>
             <div class="hero-chip"><strong>Accuracy</strong><br>Z-Score and IQR-based outlier detection.</div>
             <div class="hero-chip"><strong>Consistency</strong><br>Type, whitespace, and infinite-value checks.</div>
-            <div class="hero-chip"><strong>Health Score</strong><br>Weighted summary for executive-ready reporting.</div>
+            <div class="hero-chip"><strong>Reliability Score</strong><br>AI-driven summary for executive-ready reporting.</div>
         </div>
     </div>
     """, unsafe_allow_html=True)
     st.info("Use the left workspace panel to upload a CSV dataset or load the sample dataset to begin.")
     st.stop()
 
-health = results.get("health", {})
+rel_data = results.get("ensemble_reliability")
 analysis_context = results.get("context", {
     "use_case": st.session_state.get("use_case", "Fraud Detection"),
     "label_col": None,
@@ -508,7 +518,7 @@ analysis_context = results.get("context", {
     "excluded_columns": [],
     "description": ""
 })
-topbar(df, health)
+topbar(df, rel_data)
 
 # ════════════════════════════════════════════════════════════════════════════
 # PAGE: OVERVIEW
@@ -528,8 +538,12 @@ if page == "Overview":
     c2.markdown(kpi("Columns", f"{len(df.columns):,}"), unsafe_allow_html=True)
     c3.markdown(kpi("Total Cells", f"{df.shape[0]*df.shape[1]:,}"),
                 unsafe_allow_html=True)
-    c4.markdown(kpi("Health Score", f"{health['overall_score']:.1f}%",
-                    health["status"]), unsafe_allow_html=True)
+    if rel_data:
+        val = f"{rel_data['reliability_score']:.1f}%"
+        status = rel_data["predicted_class"]
+    else:
+        val, status = "N/A", "N/A"
+    c4.markdown(kpi("Reliability Score", val, status), unsafe_allow_html=True)
 
     left, right = st.columns([1, 1])
 
@@ -541,7 +555,7 @@ if page == "Overview":
             "Non-Null": df.notna().sum().values,
             "Unique": [df[c].nunique() for c in df.columns],
         })
-        st.dataframe(dtypes, use_container_width=True, hide_index=True,
+        st.dataframe(dtypes, width='stretch', hide_index=True,
                      height=min(400, 40 + 35 * len(df.columns)))
 
     with right:
@@ -549,7 +563,7 @@ if page == "Overview":
         type_counts = df.dtypes.astype(str).value_counts()
         td = pd.DataFrame({"Data Type": type_counts.index,
                            "Count": type_counts.values})
-        st.dataframe(td, use_container_width=True, hide_index=True)
+        st.dataframe(td, width='stretch', hide_index=True)
         num_cols = len(df.select_dtypes(include=[np.number]).columns)
         st.markdown(kpi("Numeric Columns", num_cols,
                         f"{len(df.columns)-num_cols} non-numeric"),
@@ -557,7 +571,7 @@ if page == "Overview":
 
     st.markdown("#### Dataset Preview")
     n_prev = st.slider("Rows to preview", 5, 50, 10)
-    st.dataframe(df.head(n_prev), use_container_width=True)
+    st.dataframe(df.head(n_prev), width='stretch')
 
 # ════════════════════════════════════════════════════════════════════════════
 # PAGE: QUALITY ANALYSIS
@@ -599,7 +613,7 @@ elif page == "Quality Analysis":
         a.metric("Total Missing", f"{comp['total_missing']:,}")
         b.metric("Missing Rate", f"{comp['missing_rate']:.2f}%")
         c.metric("Cols w/ Missing", comp["columns_with_missing"])
-        st.dataframe(comp["detail"], use_container_width=True, hide_index=True)
+        st.dataframe(comp["detail"], width='stretch', hide_index=True)
 
     with t2:
         st.markdown(f"**Score: {acc['score_pct']:.1f}%** &nbsp; "
@@ -610,7 +624,7 @@ elif page == "Quality Analysis":
         b.metric("IQR Outliers", f"{acc['total_outliers_iqr']:,}")
         c.metric("Numeric Columns", len(acc["numeric_cols"]))
         if not acc["detail"].empty:
-            st.dataframe(acc["detail"], use_container_width=True, hide_index=True)
+            st.dataframe(acc["detail"], width='stretch', hide_index=True)
         else:
             st.info("No numeric columns available for outlier analysis.")
 
@@ -621,7 +635,7 @@ elif page == "Quality Analysis":
         a, b = st.columns(2)
         a.metric("Total Issues", f"{cons['total_issues']:,}")
         b.metric("Columns w/ Issues", cons["columns_with_issues"])
-        st.dataframe(cons["detail"], use_container_width=True, hide_index=True)
+        st.dataframe(cons["detail"], width='stretch', hide_index=True)
 
     with t4:
         st.markdown(f"**Score: {uniq['score_pct']:.1f}%** &nbsp; "
@@ -630,7 +644,7 @@ elif page == "Quality Analysis":
         a.metric("Duplicate Rows", f"{uniq['duplicate_rows']:,}")
         b.metric("Duplicate Rate", f"{uniq['duplicate_rate']:.2f}%")
         c.metric("Unique Rows", f"{uniq['unique_rows']:,}")
-        st.dataframe(uniq["detail"], use_container_width=True, hide_index=True)
+        st.dataframe(uniq["detail"], width='stretch', hide_index=True)
 
     with t5:
         st.markdown(f"**Score: {bal['score_pct']:.1f}%** &nbsp; "
@@ -642,7 +656,7 @@ elif page == "Quality Analysis":
             b.metric("Classes", bal["n_classes"])
             c.metric("Imbalance Ratio", bal["imbalance_ratio"])
             if not bal["detail"].empty:
-                st.dataframe(bal["detail"], use_container_width=True,
+                st.dataframe(bal["detail"], width='stretch',
                              hide_index=True)
         else:
             st.info("No suitable target/label column detected.")
@@ -658,48 +672,59 @@ elif page == "Quality Analysis":
             b.metric("Noise Rate", f"{lq['noise_rate']:.2f}%")
             c.metric("Missing Labels", lq["n_missing_labels"])
             if not lq["detail"].empty:
-                st.dataframe(lq["detail"], use_container_width=True,
+                st.dataframe(lq["detail"], width='stretch',
                              hide_index=True)
         else:
             st.info("No suitable label column detected.")
 
 # ════════════════════════════════════════════════════════════════════════════
-# PAGE: HEALTH SCORE
+# PAGE: RELIABILITY SCORE (Objective 2)
 # ════════════════════════════════════════════════════════════════════════════
-elif page == "Health Score":
-    section_header("Overall Dataset Health Score",
-                   "Weighted quality benchmark summarizing the current dataset state.")
+elif page == "Reliability Score":
+    section_header("AI Reliability Estimator",
+                   "Ensemble model prediction for dataset reliability using Random Forest, Gradient Boosting, and Logistic Regression.")
 
-    left, right = st.columns([1, 1.2])
-    with left:
-        st.plotly_chart(
-            V.plot_gauge(health["overall_score"], health["status"],
-                         health["status_color"]),
-            use_container_width=True)
-        st.markdown(
-            f'<div class="hero"><div class="kpi-label">Overall Status</div>'
-            f'<div style="font-size:34px;font-weight:800;'
-            f'color:{health["status_color"]}">{health["status"]}</div>'
-            f'<div class="kpi-sub">Weighted across six dimensions</div></div>',
-            unsafe_allow_html=True)
-
-    with right:
-        st.plotly_chart(V.plot_radar_chart(health["dimension_scores"]),
-                        use_container_width=True)
-
-    st.markdown("#### Dimension Breakdown")
-    st.plotly_chart(V.plot_dimension_bars(health["dimension_scores"]),
-                    use_container_width=True)
-
-    breakdown = pd.DataFrame({
-        "Dimension": list(health["dimension_scores"].keys()),
-        "Score (%)": list(health["dimension_scores"].values()),
-        "Weight (%)": [w * 100 for w in health["weights"].values()],
-        "Contribution": [round(s * w, 2) for s, w in zip(
-            health["dimension_scores"].values(), health["weights"].values())],
-        "Status": [A._status(s) for s in health["dimension_scores"].values()],
-    })
-    st.dataframe(breakdown, use_container_width=True, hide_index=True)
+    rel_data = results.get("ensemble_reliability")
+    if not rel_data:
+        st.warning("Reliability model data is not available. Please ensure the ensemble model is trained and check for errors.")
+    else:
+        left, rc = st.columns([1, 1.2])
+        
+        with left:
+            st.plotly_chart(
+                V.plot_reliability_gauge(
+                    rel_data["reliability_score"], 
+                    rel_data["predicted_class"],
+                    rel_data["predicted_class_color"]
+                ),
+                width='stretch'
+            )
+            st.markdown(
+                f'<div class="hero"><div class="kpi-label">Predicted Reliability Level</div>'
+                f'<div style="font-size:34px;font-weight:800;'
+                f'color:{rel_data["predicted_class_color"]}">{rel_data["predicted_class"]}</div>'
+                f'<div class="kpi-sub">Confidence: {rel_data["confidence"]}%</div></div>',
+                unsafe_allow_html=True
+            )
+            
+            st.markdown("#### Class Probabilities")
+            st.plotly_chart(
+                V.plot_class_probabilities(rel_data["class_probabilities"]),
+                width='stretch'
+            )
+            
+        with rc:
+            st.markdown("#### Individual Estimator Votes")
+            st.plotly_chart(
+                V.plot_estimator_votes(rel_data["individual_predictions"]),
+                width='stretch'
+            )
+            
+            st.markdown("#### Feature Influence (Risk Contribution)")
+            st.plotly_chart(
+                V.plot_feature_importance(rel_data["feature_contributions"]),
+                width='stretch'
+            )
 
 # ════════════════════════════════════════════════════════════════════════════
 # PAGE: VISUALIZATIONS
@@ -710,18 +735,25 @@ elif page == "Visualizations":
 
     c1, c2 = st.columns(2)
     with c1:
-        st.plotly_chart(V.plot_radar_chart(health["dimension_scores"]),
-                        use_container_width=True)
+        dim_scores = {
+            "Completeness": results["completeness"]["score"] * 100,
+            "Accuracy": results["accuracy"]["score"] * 100,
+            "Consistency": results["consistency"]["score"] * 100,
+            "Uniqueness": results["uniqueness"]["score"] * 100,
+            "Class Balance": results["class_balance"]["score"] * 100,
+            "Label Quality": results["label_quality"]["score"] * 100,
+        }
+        st.plotly_chart(V.plot_radar_chart(dim_scores), width='stretch')
     with c2:
         bal = results["class_balance"]
         st.plotly_chart(
             V.plot_class_distribution(bal["class_counts"],
                                       bal["label_col"] or "N/A"),
-            use_container_width=True)
+            width='stretch')
 
-    st.plotly_chart(V.plot_missing_heatmap(df), use_container_width=True)
+    st.plotly_chart(V.plot_missing_heatmap(df), width='stretch')
     st.plotly_chart(V.plot_outliers(df, results["accuracy"]["outlier_data"]),
-                    use_container_width=True)
+                    width='stretch')
 
 # ════════════════════════════════════════════════════════════════════════════
 # PAGE: DETAILED METRICS
@@ -750,11 +782,11 @@ elif page == "Detailed Metrics":
 
     st.markdown("####  ")
     st.markdown("#### Missing Values (per column)")
-    st.dataframe(comp["detail"], use_container_width=True, hide_index=True)
+    st.dataframe(comp["detail"], width='stretch', hide_index=True)
 
     st.markdown("#### Outliers (per numeric column)")
     if not acc["detail"].empty:
-        st.dataframe(acc["detail"], use_container_width=True, hide_index=True)
+        st.dataframe(acc["detail"], width='stretch', hide_index=True)
     else:
         st.info("No numeric columns.")
 
@@ -762,13 +794,13 @@ elif page == "Detailed Metrics":
     with cc1:
         st.markdown("#### Class Distribution")
         if not bal["detail"].empty:
-            st.dataframe(bal["detail"], use_container_width=True, hide_index=True)
+            st.dataframe(bal["detail"], width='stretch', hide_index=True)
         else:
             st.info("No label column detected.")
     with cc2:
         st.markdown("#### Label Statistics")
         if not lq["detail"].empty:
-            st.dataframe(lq["detail"], use_container_width=True, hide_index=True)
+            st.dataframe(lq["detail"], width='stretch', hide_index=True)
             st.caption(f"Noisy labels: {lq['n_noisy_labels']} · "
                        f"Missing labels: {lq['n_missing_labels']}")
         else:
@@ -780,7 +812,7 @@ elif page == "Detailed Metrics":
 elif page == "Export Report":
     section_header("Export Report",
                    "Generate stakeholder-ready exports without changing the current analysis workflow.")
-    st.write("Download the complete Phase 1 quality assessment report.")
+    st.write("Download the complete data quality assessment report.")
 
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     c1, c2 = st.columns(2)
@@ -792,26 +824,32 @@ elif page == "Export Report":
         importlib.reload(E)
         pdf_bytes = E.export_to_pdf(df, results)
         st.download_button("Download PDF", data=pdf_bytes,
-                           file_name=f"DQI_Phase1_Report_{ts}.pdf",
-                           mime="application/pdf", use_container_width=True)
+                           file_name=f"DQI_Report_{ts}.pdf",
+                           mime="application/pdf", width='stretch')
 
     with c2:
         st.markdown("<div style='font-size: 18px; font-weight: bold;'>CSV Report</div>", unsafe_allow_html=True)
         st.caption("Structured tabular export of all metrics.")
         csv_bytes = E.export_to_csv(df, results)
         st.download_button("Download CSV", data=csv_bytes,
-                           file_name=f"DQI_Phase1_Report_{ts}.csv",
-                           mime="text/csv", use_container_width=True)
+                           file_name=f"DQI_Report_{ts}.csv",
+                           mime="text/csv", width='stretch')
 
     st.markdown("---")
     st.markdown("#### Report Summary")
+    if rel_data:
+        ov_val = f"{rel_data['reliability_score']:.1f}%"
+        ov_status = rel_data['predicted_class']
+    else:
+        ov_val, ov_status = "N/A", "N/A"
+
     summary = pd.DataFrame({
-        "Metric": ["Overall Health Score", "Status", "Rows", "Columns",
+        "Metric": ["Dataset Reliability", "Status", "Rows", "Columns",
                    "Missing Values", "Duplicate Rows", "IQR Outliers"],
-        "Value": [f"{health['overall_score']:.1f}%", health["status"],
+        "Value": [ov_val, ov_status,
                   f"{len(df):,}", len(df.columns),
                   f"{results['completeness']['total_missing']:,}",
                   f"{results['uniqueness']['duplicate_rows']:,}",
                   f"{results['accuracy']['total_outliers_iqr']:,}"],
     })
-    st.dataframe(summary, use_container_width=True, hide_index=True)
+    st.dataframe(summary, width='stretch', hide_index=True)

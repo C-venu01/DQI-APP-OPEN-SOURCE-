@@ -40,6 +40,9 @@ MODEL_DIR = Path(__file__).resolve().parent.parent / "models"
 MODEL_PATH = MODEL_DIR / "ensemble_reliability_model.pkl"
 SCALER_PATH = MODEL_DIR / "ensemble_scaler.pkl"
 META_PATH = MODEL_DIR / "ensemble_meta.pkl"
+CREDIT_MODEL_PATH = MODEL_DIR / "credit_ensemble_reliability_model.pkl"
+CREDIT_SCALER_PATH = MODEL_DIR / "credit_ensemble_scaler.pkl"
+CREDIT_META_PATH = MODEL_DIR / "credit_ensemble_meta.pkl"
 
 FEATURE_NAMES = [
     "completeness",
@@ -63,6 +66,12 @@ LEVEL_COLORS = {
     "Medium": "#f59e0b",
     "High": "#22c55e",
 }
+
+
+def _resolve_paths(use_case: str) -> Tuple[Path, Path, Path]:
+    if use_case == "Credit Risk Detection":
+        return CREDIT_MODEL_PATH, CREDIT_SCALER_PATH, CREDIT_META_PATH
+    return MODEL_PATH, SCALER_PATH, META_PATH
 
 
 # ─── Synthetic Data Generation ────────────────────────────────────────────────
@@ -177,13 +186,14 @@ def generate_training_data(
 # ─── Model Training ──────────────────────────────────────────────────────────
 
 def train_ensemble_model(
-    n_samples: int = 1200, random_state: int = 42
+    n_samples: int = 1200, random_state: int = 42, use_case: str = "Fraud Detection"
 ) -> Dict[str, Any]:
     """
     Train the ensemble voting classifier and persist it to disk.
     """
     import sys
     print("[ENSEMBLE_TRAIN] Starting generating data", flush=True)
+    model_path, scaler_path, meta_path = _resolve_paths(use_case)
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     X, y = generate_training_data(n_samples, random_state)
     print(f"[ENSEMBLE_TRAIN] Finished generating data {X.shape}", flush=True)
@@ -254,8 +264,8 @@ def train_ensemble_model(
     }
 
     # ── Persist ────────────────────────────────────────────────────────
-    joblib.dump(ensemble, MODEL_PATH)
-    joblib.dump(scaler, SCALER_PATH)
+    joblib.dump(ensemble, model_path)
+    joblib.dump(scaler, scaler_path)
 
     meta = {
         "n_train": len(X_train),
@@ -270,26 +280,27 @@ def train_ensemble_model(
             for k, v in pd.Series(y).value_counts().sort_index().items()
         },
     }
-    joblib.dump(meta, META_PATH)
+    joblib.dump(meta, meta_path)
 
     return meta
 
 
 # ─── Inference ────────────────────────────────────────────────────────────────
 
-def _ensure_model() -> Tuple[VotingClassifier, StandardScaler, Dict]:
+def _ensure_model(use_case: str = "Fraud Detection") -> Tuple[VotingClassifier, StandardScaler, Dict]:
     """Load or train the ensemble model."""
     import sys
-    if MODEL_PATH.exists() and SCALER_PATH.exists() and META_PATH.exists():
+    model_path, scaler_path, meta_path = _resolve_paths(use_case)
+    if model_path.exists() and scaler_path.exists() and meta_path.exists():
         print("[ENSEMBLE_INFER] Loading persisted models", flush=True)
-        model = joblib.load(MODEL_PATH)
-        scaler = joblib.load(SCALER_PATH)
-        meta = joblib.load(META_PATH)
+        model = joblib.load(model_path)
+        scaler = joblib.load(scaler_path)
+        meta = joblib.load(meta_path)
     else:
         print("[ENSEMBLE_INFER] Triggering initial model training", flush=True)
-        meta = train_ensemble_model()
-        model = joblib.load(MODEL_PATH)
-        scaler = joblib.load(SCALER_PATH)
+        meta = train_ensemble_model(use_case=use_case)
+        model = joblib.load(model_path)
+        scaler = joblib.load(scaler_path)
     return model, scaler, meta
 
 
@@ -310,7 +321,7 @@ def extract_features_from_results(results: Dict[str, Any]) -> np.ndarray:
     return normalized_vector
 
 
-def predict_reliability(results: Dict[str, Any]) -> Dict[str, Any]:
+def predict_reliability(results: Dict[str, Any], use_case: str = "Fraud Detection") -> Dict[str, Any]:
     """
     Run the trained ensemble model utilizing the normalized dimensions vector.
 
@@ -324,7 +335,7 @@ def predict_reliability(results: Dict[str, Any]) -> Dict[str, Any]:
             - individual_predictions (dict)  — per-estimator votes
             - model_meta (dict)  — training metadata
     """
-    model, scaler, meta = _ensure_model()
+    model, scaler, meta = _ensure_model(use_case)
 
     # Extract the normalized dimension vector
     normalized_features = extract_features_from_results(results)
@@ -423,7 +434,7 @@ def predict_reliability(results: Dict[str, Any]) -> Dict[str, Any]:
 
 def get_model_info() -> Optional[Dict[str, Any]]:
     """Return training metadata if model is available, else None."""
-    if META_PATH.exists():
+    if MODEL_PATH.exists() and META_PATH.exists():
         return joblib.load(META_PATH)
     return None
 

@@ -425,6 +425,7 @@ with st.sidebar:
         "Overview",
         "Quality Analysis",
         "Reliability Score",
+        "Predictive Degradation",
         "Visualizations",
         "Detailed Metrics",
         "Export Report",
@@ -487,6 +488,22 @@ df = st.session_state.df
 if df is not None:
     st.session_state.results = _run_analysis(df, st.session_state.use_case)
 results = st.session_state.results
+if results is None:
+    analysis_context = {
+        "use_case": st.session_state.get("use_case", "Fraud Detection"),
+        "label_col": None,
+        "scoped_columns": df.columns.tolist() if df is not None else [],
+        "excluded_columns": [],
+        "description": "",
+    }
+else:
+    analysis_context = results.get("context", {
+        "use_case": st.session_state.get("use_case", "Fraud Detection"),
+        "label_col": None,
+        "scoped_columns": df.columns.tolist() if df is not None else [],
+        "excluded_columns": [],
+        "description": "",
+    })
 
 # ── Empty state ─────────────────────────────────────────────────────────────
 if df is None:
@@ -510,14 +527,7 @@ if df is None:
     st.info("Use the left workspace panel to upload a CSV dataset or load the sample dataset to begin.")
     st.stop()
 
-rel_data = results.get("ensemble_reliability")
-analysis_context = results.get("context", {
-    "use_case": st.session_state.get("use_case", "Fraud Detection"),
-    "label_col": None,
-    "scoped_columns": df.columns.tolist() if df is not None else [],
-    "excluded_columns": [],
-    "description": ""
-})
+rel_data = results.get("ensemble_reliability") if results else None
 topbar(df, rel_data)
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -725,6 +735,75 @@ elif page == "Reliability Score":
                 V.plot_feature_importance(rel_data["feature_contributions"]),
                 width='stretch'
             )
+
+# ════════════════════════════════════════════════════════════════════════════
+# PAGE: PREDICTIVE ML DEGRADATION (Objective 3)
+# ════════════════════════════════════════════════════════════════════════════
+elif page == "Predictive Degradation":
+    section_header("Predictive ML Performance Degradation",
+                   "AI estimation of current performance, corrected performance, and the recoverable gap.")
+
+    deg_data = results.get("predictive_degradation")
+    if not deg_data:
+        st.warning("Predictive Degradation data is not available. Please ensure the predictive model is trained and there are no errors.")
+    else:
+        current_perf = deg_data.get("current_performance_pct", 0.0)
+        corrected_perf = deg_data.get("corrected_performance_pct", deg_data.get("estimated_final_performance", 0.0))
+        gap = deg_data.get("performance_gap_pct", deg_data.get("estimated_degradation_pct", 0.0))
+        conf = deg_data["confidence_score"]
+        
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            st.markdown(
+                f'<div class="kpi-card" style="border-top: 4px solid #ef4444;">'
+                f'<div class="kpi-label">Current Performance</div>'
+                f'<div class="kpi-value" style="color:#ef4444">{current_perf:.1f}%</div>'
+                f'<div class="kpi-sub">Before correcting the shown faults</div>'
+                f'</div>', unsafe_allow_html=True
+            )
+        with c2:
+            st.markdown(
+                f'<div class="kpi-card" style="border-top: 4px solid #8b5cf6;">'
+                f'<div class="kpi-label">Expected Performance After Fixes</div>'
+                f'<div class="kpi-value" style="color:#8b5cf6">{corrected_perf:.1f}%</div>'
+                f'<div class="kpi-sub">If all detected faults are corrected</div>'
+                f'</div>', unsafe_allow_html=True
+            )
+        with c3:
+            st.markdown(
+                f'<div class="kpi-card" style="border-top: 4px solid #3b82f6;">'
+                f'<div class="kpi-label">Performance Gap</div>'
+                f'<div class="kpi-value" style="color:#3b82f6">{gap:.1f}%</div>'
+                f'<div class="kpi-sub">Recovery between current and corrected states</div>'
+                f'</div>', unsafe_allow_html=True
+            )
+
+        st.markdown(
+            f"<div class='section-note'>"
+            f"Current performance is the model estimate before correction. "
+            f"Corrected performance is the estimate after all shown faults are fixed. "
+            f"The gap is the difference between those two states."
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+
+        st.markdown(
+            f'<div class="kpi-card" style="border-top: 4px solid #3b82f6; margin-top: 0.75rem;">'
+            f'<div class="kpi-label">Estimation Confidence</div>'
+            f'<div class="kpi-value" style="color:#3b82f6">{conf:.1f}%</div>'
+            f'<div class="kpi-sub">Prediction confidence span</div>'
+            f'</div>', unsafe_allow_html=True
+        )
+        
+        st.markdown("#### Degradation Feature Contributions (XAI)")
+        st.plotly_chart(V.plot_degradation_impacts(deg_data["feature_impacts"]), width='stretch')
+        
+        if "curve_data" in deg_data:
+            st.markdown("#### Performance Recovery Curve")
+            st.plotly_chart(V.plot_simulated_degradation_curve(deg_data["curve_data"]), width='stretch')
+            st.info("This plot starts at the current performance estimated from the reliability score and moves toward the corrected performance expected after the detected faults are fixed.")
+        else:
+            st.info("The AI estimates the current performance from the reliability score, then projects the corrected performance after fixing the shown faults.")
 
 # ════════════════════════════════════════════════════════════════════════════
 # PAGE: VISUALIZATIONS

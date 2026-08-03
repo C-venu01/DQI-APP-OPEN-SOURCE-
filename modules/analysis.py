@@ -457,11 +457,26 @@ def run_full_analysis(df: pd.DataFrame, use_case: str = "Fraud Detection") -> Di
     }
     try:
         from modules.ensemble_model import predict_reliability
-        ensemble_result = predict_reliability(partial_results)
+        ensemble_result = predict_reliability(partial_results, use_case=use_case)
     except Exception as e:
         import traceback
         traceback.print_exc()
         ensemble_result = None
+
+    # ── Objective 3: Predictive ML Performance Degradation ───────────────
+    try:
+        if ensemble_result:
+            from modules.predictive_ml import estimate_degradation, simulate_degradation_curve
+            # partial_results holds the dimension components nicely
+            degradation_result = estimate_degradation(partial_results, ensemble_result["reliability_score"], use_case=use_case)
+            if degradation_result:
+                degradation_result["curve_data"] = simulate_degradation_curve(partial_results, ensemble_result["reliability_score"], use_case=use_case)
+        else:
+            degradation_result = None
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        degradation_result = None
 
     return {
         "context": {
@@ -478,4 +493,5 @@ def run_full_analysis(df: pd.DataFrame, use_case: str = "Fraud Detection") -> Di
         "class_balance": bal,
         "label_quality": lq,
         "ensemble_reliability": ensemble_result,
+        "predictive_degradation": degradation_result,
     }

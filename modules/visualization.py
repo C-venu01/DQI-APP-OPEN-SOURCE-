@@ -295,6 +295,103 @@ def plot_feature_importance(contributions: Dict[str, Dict]) -> go.Figure:
         height=400, margin=dict(l=120, r=40, t=60, b=70))
     return fig
 
+# ─────────────────────────────────────────────────────────────────────────────
+# OBJECTIVE 3 — Predictive Degradation XAI
+# ─────────────────────────────────────────────────────────────────────────────
+
+def plot_degradation_impacts(impacts: Dict[str, Dict]) -> go.Figure:
+    """Waterfall chart explaining which data faults hold back performance recovery."""
+    names = [n.replace("_", " ").title() for n in impacts.keys()]
+    degradations = [-v["degradation_impact_pct"] for v in impacts.values()]
+    
+    # Sort by amount of degradation (most negative first)
+    sorted_pairs = sorted(zip(names, degradations), key=lambda x: x[1])
+    sorted_names = [p[0] for p in sorted_pairs]
+    sorted_degs = [p[1] for p in sorted_pairs]
+    
+    fig = go.Figure(go.Waterfall(
+        orientation="v",
+        measure=["relative"] * len(sorted_names),
+        x=sorted_names,
+        y=sorted_degs,
+        text=[f"{v:.1f}% drop" for v in sorted_degs],
+        textposition="outside",
+        connector={"line": {"color": BORDER, "width": 1, "dash": "dot"}},
+        decreasing={"marker": {"color": RED, "line": {"color": BORDER, "width": 1}}},
+        increasing={"marker": {"color": GREEN, "line": {"color": BORDER, "width": 1}}},
+    ))
+    
+    fig.update_layout(
+        **BASE_LAYOUT,
+        title=dict(text="Performance Recovery Contributions", font=dict(color=TXT, size=15), x=0),
+        showlegend=False,
+        height=400, margin=dict(l=40, r=40, t=60, b=80),
+        xaxis=dict(title="Quality Dimension", **AXIS),
+        yaxis=dict(title="Recovery Impact (%)", **AXIS),
+    )
+    return fig
+
+def plot_simulated_degradation_curve(curve_data: Dict[str, list]) -> go.Figure:
+    """Line chart showing expected performance as data faults are corrected."""
+
+    progress = curve_data["correction_progress"]
+    performance = curve_data["performance_pct"]
+    
+    fig = go.Figure()
+    
+    # Add the main curve line
+    fig.add_trace(go.Scatter(
+        x=progress, y=performance,
+        mode="lines+markers",
+        line=dict(color=BLUE, width=3, shape="spline"),
+        marker=dict(size=6, color=BLUE),
+        name="Expected Performance",
+        hovertemplate="<b>Corrections Applied: %{x:.1f}%</b><br>Expected Performance: %{y:.1f}%<extra></extra>"
+    ))
+    
+    # Highlight the current dataset state and the fully corrected target state
+    actual_idx = curve_data["is_actual"].index(True)
+    actual_q = progress[actual_idx]
+    actual_p = performance[actual_idx]
+
+    fig.add_trace(go.Scatter(
+        x=[actual_q], y=[actual_p],
+        mode="markers",
+        marker=dict(size=14, color=RED, line=dict(color=BORDER, width=2)),
+        name="Current Dataset State",
+        hovertemplate="<b>Current State</b><br>Corrections Applied: %{x:.1f}%<br>Expected Performance: %{y:.1f}%<extra></extra>"
+    ))
+
+    if "is_corrected" in curve_data and True in curve_data["is_corrected"]:
+        corrected_idx = curve_data["is_corrected"].index(True)
+        corrected_q = progress[corrected_idx]
+        corrected_p = performance[corrected_idx]
+        fig.add_trace(go.Scatter(
+            x=[corrected_q], y=[corrected_p],
+            mode="markers",
+            marker=dict(size=14, color=GREEN, symbol="diamond", line=dict(color=BORDER, width=2)),
+            name="Fully Corrected State",
+            hovertemplate="<b>Fully Corrected</b><br>Corrections Applied: %{x:.1f}%<br>Expected Performance: %{y:.1f}%<extra></extra>"
+        ))
+    
+    fig.add_annotation(
+        x=actual_q, y=actual_p,
+        text="Your Dataset",
+        showarrow=True, arrowhead=1, ax=40, ay=-40,
+        font=dict(size=12, color=RED)
+    )
+
+    fig.update_layout(
+        **BASE_LAYOUT,
+        title=dict(text="Expected Performance After Data Correction", font=dict(color=TXT, size=15), x=0),
+        xaxis=dict(title="Corrections Applied (%)", **AXIS),
+        yaxis=dict(title="Expected Performance (%)", **AXIS),
+        height=400, margin=dict(l=40, r=40, t=60, b=80),
+        showlegend=True
+    )
+    
+    return fig
+
 
 def plot_estimator_votes(individual_preds: Dict[str, Dict]) -> go.Figure:
     """Grouped bar chart showing each estimator's vote and confidence."""

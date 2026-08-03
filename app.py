@@ -9,6 +9,8 @@ import pandas as pd
 import numpy as np
 import inspect
 from datetime import datetime
+from pathlib import Path
+from io import BytesIO
 
 from modules import analysis as A
 from modules import visualization as V
@@ -415,7 +417,7 @@ with st.sidebar:
         index=0 if st.session_state.use_case == "Fraud Detection" else 1,
     )
 
-    uploaded = st.file_uploader("Upload CSV dataset", type=["csv"])
+    uploaded = st.file_uploader("Upload CSV or Excel dataset", type=["csv", "xls", "xlsx"])
     use_sample = st.button("Load sample dataset", width='stretch')
 
     st.markdown("---")
@@ -476,11 +478,26 @@ def _run_analysis(df: pd.DataFrame, use_case: str):
         pass
     return A.run_full_analysis(df)
 
+
+def _read_uploaded_dataset(uploaded_file) -> pd.DataFrame:
+    try:
+        uploaded_file.seek(0)
+    except Exception:
+        pass
+    file_name = (getattr(uploaded_file, "name", "") or "").lower()
+    suffix = Path(file_name).suffix
+    raw_bytes = uploaded_file.getvalue() if hasattr(uploaded_file, "getvalue") else uploaded_file.read()
+    buffer = BytesIO(raw_bytes)
+    if suffix in {".xls", ".xlsx"}:
+        engine = "openpyxl" if suffix == ".xlsx" else "xlrd"
+        return pd.read_excel(buffer, engine=engine)
+    return pd.read_csv(buffer)
+
 if uploaded is not None:
     try:
-        st.session_state.df = pd.read_csv(uploaded)
+        st.session_state.df = _read_uploaded_dataset(uploaded)
     except Exception as e:
-        st.sidebar.error(f"Could not read CSV: {e}")
+        st.sidebar.error(f"Could not read the uploaded file: {e}")
 elif use_sample:
     st.session_state.df = _build_sample(st.session_state.use_case)
 
@@ -512,7 +529,7 @@ if df is None:
     <div class="hero">
         <div class="hero-title">Premium data quality review for operational datasets</div>
         <div class="hero-copy">
-            Upload a CSV or launch the built-in sample to evaluate a dataset across six
+            Upload a CSV or Excel file, or launch the built-in sample to evaluate a dataset across six
             enterprise quality dimensions and generate a unified reliability score designed
             for analysis, stakeholder reporting, and export.
         </div>
@@ -524,7 +541,7 @@ if df is None:
         </div>
     </div>
     """, unsafe_allow_html=True)
-    st.info("Use the left workspace panel to upload a CSV dataset or load the sample dataset to begin.")
+    st.info("Use the left workspace panel to upload a CSV or Excel dataset, or load the sample dataset to begin.")
     st.stop()
 
 rel_data = results.get("ensemble_reliability") if results else None

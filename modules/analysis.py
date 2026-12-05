@@ -6,6 +6,7 @@ Implements: Completeness, Accuracy, Consistency, Uniqueness,
 
 from __future__ import annotations
 
+import re
 import warnings
 from typing import Any, Dict, List, Optional
 
@@ -59,60 +60,96 @@ def _status(score_pct: float) -> str:
     return "Poor"
 
 
+_NON_TARGET_TOKENS = {
+    "id", "sex", "gender", "married", "marital", "education", "age",
+    "zip", "zipcode", "postal", "year", "month", "day", "hour",
+    "minute", "second", "timestamp", "time", "date",
+}
+
+
+def _normalize_name(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", str(name).strip().lower()).strip("_")
+
+
 def _normalized_map(columns: pd.Index) -> Dict[str, str]:
     return {str(col).strip().lower(): str(col) for col in columns}
 
 
 def _infer_binary_candidate(df: pd.DataFrame, priority: List[str]) -> Optional[str]:
-    normalized = _normalized_map(df.columns)
-    for name in priority:
-        if name in normalized:
-            return normalized[name]
+    norm_cols = [(idx, str(col), _normalize_name(str(col))) for idx, col in enumerate(df.columns)]
+    norm_priority = [_normalize_name(name) for name in priority]
 
-    candidates: List[tuple[str, int]] = []
-    for col in df.columns:
-        n_unique = df[col].dropna().nunique()
+    # Pass 1: Exact normalized match (e.g., "Fraud_Label" -> "fraud_label")
+    for pname in norm_priority:
+        exact_matches = [
+            (idx, col, int(df[col].dropna().nunique()))
+            for idx, col, ncol in norm_cols
+            if ncol == pname
+        ]
+        if exact_matches:
+            valid = [m for m in exact_matches if 2 <= m[2] <= 15]
+            chosen = valid if valid else exact_matches
+            return min(chosen, key=lambda item: (item[2], -item[0]))[1]
+
+    # Pass 2: Token-boundary match (e.g., "default" -> "default.payment.next.month")
+    for pname in norm_priority:
+        pattern = re.compile(rf"(?:^|_){re.escape(pname)}(?:_|$)")
+        token_matches = [
+            (idx, col, int(df[col].dropna().nunique()))
+            for idx, col, ncol in norm_cols
+            if pattern.search(ncol)
+        ]
+        valid = [m for m in token_matches if 2 <= m[2] <= 15]
+        if valid:
+            return min(valid, key=lambda item: (item[2], -item[0]))[1]
+
+    # Pass 3: Cardinality fallback (prefer non-demographic binary/low-card columns near the end)
+    candidates: List[tuple[int, str, int, bool]] = []
+    for idx, col, ncol in norm_cols:
+        n_unique = int(df[col].dropna().nunique())
         if 2 <= n_unique <= 15:
-            candidates.append((str(col), int(n_unique)))
-    if candidates:
-        return min(candidates, key=lambda item: item[1])[0]
-    return None
+            tokens = set(ncol.split("_"))
+            is_meta = bool(tokens & _NON_TARGET_TOKENS)
+            candidates.append((idx, col, n_unique, is_meta))
+
+    if not candidates:
+        return None
+
+    non_meta = [c for c in candidates if not c[3]]
+    pool = non_meta if non_meta else candidates
+    return min(pool, key=lambda item: (item[2], -item[0]))[1]
 
 
-def build_use_case_context(df: pd.DataFrame, use_case: str) -> Dict[str, Any]:
+def build_use_case_context(
+    df: pd.DataFrame,
+    use_case: str,
+    label_col: Optional[str] = None,
+) -> Dict[str, Any]:
     cfg = USE_CASE_CONFIG.get(use_case, USE_CASE_CONFIG["Fraud Detection"])
-    normalized = _normalized_map(df.columns)
 
-    preferred_label = _infer_binary_candidate(df, cfg["target_names"])
-    relevant_cols: List[str] = []
+    if label_col and label_col in df.columns:
+        preferred_label = str(label_col)
+    else:
+        preferred_label = _infer_binary_candidate(df, cfg["target_names"])
+
+    domain_cols: List[str] = []
     for col in df.columns:
         col_name = str(col).lower()
         if any(keyword in col_name for keyword in cfg["feature_keywords"]):
-            relevant_cols.append(str(col))
+            domain_cols.append(str(col))
 
-    if preferred_label and preferred_label not in relevant_cols:
-        relevant_cols.append(preferred_label)
-
-    numeric_cols = df.select_dtypes(include=[np.number]).columns.astype(str).tolist()
-    if len(relevant_cols) < 3:
-        for col in numeric_cols:
-            if col not in relevant_cols:
-                relevant_cols.append(col)
-            if len(relevant_cols) >= min(6, len(df.columns)):
-                break
-
-    if not relevant_cols:
-        relevant_cols = df.columns.astype(str).tolist()
-
-    scoped_cols = [col for col in relevant_cols if col in df.columns]
+    # Evaluate all columns in the uploaded dataset so anonymized (e.g., V1-V28)
+    # or abbreviated (e.g., PAY_0, BILL_AMT1) features are never silently dropped.
+    scoped_cols = df.columns.astype(str).tolist()
     scoped_df = df[scoped_cols].copy()
-    excluded_cols = [str(col) for col in df.columns if str(col) not in scoped_cols]
+    excluded_cols: List[str] = []
 
     return {
         "use_case": use_case,
         "description": cfg["description"],
         "label_col": preferred_label,
         "scoped_columns": scoped_cols,
+        "domain_columns": domain_cols,
         "excluded_columns": excluded_cols,
         "scoped_df": scoped_df,
         "scoped_numeric_cols": scoped_df.select_dtypes(include=[np.number]).columns.astype(str).tolist(),
@@ -438,8 +475,12 @@ def analyze_label_quality(df: pd.DataFrame, label_col: Optional[str]) -> Dict[st
 
 
 
-def run_full_analysis(df: pd.DataFrame, use_case: str = "Fraud Detection") -> Dict[str, Any]:
-    context = build_use_case_context(df, use_case)
+def run_full_analysis(
+    df: pd.DataFrame,
+    use_case: str = "Fraud Detection",
+    label_col: Optional[str] = None,
+) -> Dict[str, Any]:
+    context = build_use_case_context(df, use_case, label_col=label_col)
     scoped_df = context["scoped_df"]
     label_col = context["label_col"]
 

@@ -11,6 +11,7 @@ import inspect
 from datetime import datetime
 from pathlib import Path
 from io import BytesIO
+from typing import Optional
 
 from modules import analysis as A
 from modules import visualization as V
@@ -469,11 +470,16 @@ def _build_sample(use_case: str):
     return df
 
 
-def _run_analysis(df: pd.DataFrame, use_case: str):
+def _run_analysis(df: pd.DataFrame, use_case: str, label_col: Optional[str] = None):
     try:
         params = inspect.signature(A.run_full_analysis).parameters
+        kwargs = {}
         if "use_case" in params:
-            return A.run_full_analysis(df, use_case=use_case)
+            kwargs["use_case"] = use_case
+        if "label_col" in params and label_col is not None:
+            kwargs["label_col"] = label_col
+        if kwargs:
+            return A.run_full_analysis(df, **kwargs)
     except (TypeError, ValueError):
         pass
     return A.run_full_analysis(df)
@@ -503,7 +509,20 @@ elif use_sample:
 
 df = st.session_state.df
 if df is not None:
-    st.session_state.results = _run_analysis(df, st.session_state.use_case)
+    target_options = ["Auto-detect"] + df.columns.astype(str).tolist()
+    prev_target = st.session_state.get("target_col_override", "Auto-detect")
+    if prev_target not in target_options:
+        prev_target = "Auto-detect"
+    with st.sidebar:
+        target_choice = st.selectbox(
+            "Target Column",
+            target_options,
+            index=target_options.index(prev_target),
+            help="Auto-detected based on purpose; select a column manually to override.",
+        )
+        st.session_state.target_col_override = target_choice
+    selected_target = None if target_choice == "Auto-detect" else target_choice
+    st.session_state.results = _run_analysis(df, st.session_state.use_case, label_col=selected_target)
 results = st.session_state.results
 if results is None:
     analysis_context = {

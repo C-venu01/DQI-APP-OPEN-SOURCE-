@@ -167,3 +167,11 @@ If `.pkl` artifacts are missing at runtime, `modules/ensemble_model.py` and `mod
 - **Machine Learning:** scikit-learn (`RandomForest`, `GradientBoosting`, `LogisticRegression`, `VotingClassifier`, `VotingRegressor`, `StandardScaler`), joblib
 - **Visualizations:** Plotly
 - **Reporting & File I/O:** fpdf2 (PDF), openpyxl & xlrd (Excel)
+
+---
+
+## Contributors
+
+- **Yogesh4789** — [GitHub](https://github.com/Yogesh4789)
+- **Chillale Venu Madhav (`C-venu01`)** — [GitHub](https://github.com/C-venu01)
+
